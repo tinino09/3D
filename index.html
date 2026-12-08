@@ -1,0 +1,1917 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>天工六藝・浮空群島 | 雲海箱庭</title>
+<style>
+  :root {
+    --ink: #f7f2e7;
+    --ink-dim: rgba(247, 242, 231, 0.78);
+    --gold: #f0c975;
+    --vermilion: #d95d39;
+    --jade: #6bc4a6;
+    --panel-bg: rgba(18, 25, 42, 0.82);
+    --panel-border: rgba(240, 201, 117, 0.38);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #1b2748;
+    color: var(--ink);
+    font-family: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+    user-select: none;
+  }
+  #canvas-container {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+  }
+  /* 開場遮罩 */
+  #intro-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 45%, rgba(34, 48, 82, 0.58), rgba(12, 17, 30, 0.90));
+    backdrop-filter: blur(6px);
+    transition: opacity 0.8s ease, visibility 0.8s ease;
+    text-align: center;
+    padding: 24px;
+  }
+  #intro-overlay.hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .badge {
+    border: 1px solid var(--gold);
+    color: var(--gold);
+    padding: 4px 16px;
+    font-size: 13px;
+    letter-spacing: 0.25em;
+    margin-bottom: 16px;
+    background: rgba(240, 201, 117, 0.08);
+  }
+  h1.title {
+    font-size: clamp(32px, 5vw, 54px);
+    margin: 0 0 14px;
+    letter-spacing: 0.18em;
+    font-weight: 700;
+    text-shadow: 0 4px 24px rgba(0, 0, 0, 0.55);
+  }
+  .subtitle {
+    max-width: 620px;
+    font-size: 15px;
+    line-height: 1.85;
+    color: var(--ink-dim);
+    margin-bottom: 30px;
+    letter-spacing: 0.06em;
+  }
+  #enter-btn {
+    background: linear-gradient(135deg, #e06a3b, #c24627);
+    color: #fff9f0;
+    border: 1px solid rgba(255, 224, 178, 0.55);
+    padding: 14px 44px;
+    font-size: 17px;
+    font-family: inherit;
+    letter-spacing: 0.22em;
+    border-radius: 999px;
+    cursor: pointer;
+    box-shadow: 0 10px 30px rgba(217, 93, 57, 0.48);
+    transition: transform 0.22s ease, box-shadow 0.22s ease;
+  }
+  #enter-btn:hover {
+    transform: translateY(-2px) scale(1.03);
+    box-shadow: 0 14px 36px rgba(217, 93, 57, 0.68);
+  }
+
+  /* HUD 介面 */
+  #hud {
+    position: fixed;
+    inset: 0;
+    z-index: 6;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.8s ease;
+  }
+  #hud.visible { opacity: 1; }
+
+  .top-bar {
+    position: absolute;
+    top: 16px;
+    left: 20px;
+    right: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .brand-box {
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    backdrop-filter: blur(10px);
+    padding: 10px 18px;
+    border-radius: 12px;
+    pointer-events: auto;
+  }
+  .brand-box h2 {
+    margin: 0;
+    font-size: 17px;
+    letter-spacing: 0.14em;
+    color: var(--gold);
+  }
+  .brand-box p {
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: var(--ink-dim);
+  }
+
+  /* 收集進度與行囊狀態列 */
+  .quest-bar {
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    backdrop-filter: blur(10px);
+    padding: 9px 16px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    pointer-events: auto;
+    font-size: 13px;
+  }
+  .quest-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--ink);
+  }
+  .quest-item b {
+    color: var(--gold);
+    font-size: 14px;
+  }
+
+  .controls-group {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    pointer-events: auto;
+  }
+  .pill-btn {
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    color: var(--ink);
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 12.5px;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+    transition: all 0.2s ease;
+  }
+  .pill-btn:hover, .pill-btn.active {
+    background: rgba(240, 201, 117, 0.24);
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+
+  /* 底部操作提示與島嶼傳送列 */
+  .bottom-dock {
+    position: absolute;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    pointer-events: none;
+  }
+  .key-hints {
+    background: rgba(14, 20, 34, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    padding: 5px 16px;
+    border-radius: 999px;
+    font-size: 12px;
+    color: var(--ink-dim);
+    letter-spacing: 0.06em;
+  }
+  .key-hints kbd {
+    background: rgba(240, 201, 117, 0.2);
+    border: 1px solid rgba(240, 201, 117, 0.45);
+    color: var(--gold);
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 11px;
+    margin: 0 2px;
+  }
+  .island-nav {
+    display: flex;
+    gap: 8px;
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    padding: 8px 14px;
+    border-radius: 999px;
+    backdrop-filter: blur(12px);
+    pointer-events: auto;
+    max-width: 94vw;
+    overflow-x: auto;
+  }
+  .island-tab {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--ink-dim);
+    padding: 6px 13px;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 12.5px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .island-tab:hover {
+    color: var(--ink);
+    background: rgba(255, 255, 255, 0.08);
+  }
+  .island-tab.active {
+    background: rgba(240, 201, 117, 0.22);
+    border-color: var(--gold);
+    color: var(--gold);
+    font-weight: 600;
+  }
+
+  /* 靠近互動提示按鈕 */
+  #interact-prompt {
+    position: absolute;
+    bottom: 108px;
+    left: 50%;
+    transform: translateX(-50%) scale(0.95);
+    background: rgba(24, 34, 56, 0.92);
+    border: 1.5px solid var(--gold);
+    color: var(--gold);
+    padding: 9px 22px;
+    border-radius: 999px;
+    font-size: 14px;
+    letter-spacing: 0.1em;
+    pointer-events: auto;
+    cursor: pointer;
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.5);
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  #interact-prompt.show {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) scale(1);
+  }
+
+  /* 職人對話與工藝卷宗彈窗 */
+  #dialogue-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 15;
+    background: rgba(10, 14, 24, 0.65);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.3s ease;
+  }
+  #dialogue-modal.open {
+    opacity: 1;
+    visibility: visible;
+  }
+  .dialogue-box {
+    width: min(560px, 94vw);
+    background: linear-gradient(160deg, rgba(26, 36, 58, 0.96), rgba(16, 22, 38, 0.98));
+    border: 1px solid var(--gold);
+    border-radius: 18px;
+    padding: 26px 28px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    position: relative;
+  }
+  .dlg-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(240, 201, 117, 0.22);
+  }
+  .dlg-avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: rgba(240, 201, 117, 0.16);
+    border: 1px solid var(--gold);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+  }
+  .dlg-title h3 {
+    margin: 0;
+    font-size: 20px;
+    color: var(--gold);
+    letter-spacing: 0.1em;
+  }
+  .dlg-title span {
+    font-size: 12.5px;
+    color: var(--jade);
+  }
+  #dlg-text {
+    font-size: 15px;
+    line-height: 1.85;
+    color: var(--ink);
+    margin: 0 0 18px;
+  }
+  .dlg-craft-box {
+    background: rgba(0, 0, 0, 0.28);
+    border-left: 3px solid var(--gold);
+    padding: 12px 15px;
+    border-radius: 0 10px 10px 0;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--ink-dim);
+    margin-bottom: 20px;
+  }
+  .dlg-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, #e06a3b, #c24627);
+    color: #fff;
+    border: none;
+    padding: 9px 22px;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 13.5px;
+    cursor: pointer;
+  }
+  .btn-secondary {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--ink);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    padding: 9px 20px;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 13.5px;
+    cursor: pointer;
+  }
+
+  /* 飄字通知 Toast */
+  #toast {
+    position: fixed;
+    top: 82px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-16px);
+    z-index: 18;
+    background: rgba(22, 32, 52, 0.92);
+    border: 1px solid var(--gold);
+    color: var(--gold);
+    padding: 10px 24px;
+    border-radius: 999px;
+    font-size: 14px;
+    letter-spacing: 0.08em;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.35s ease;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  }
+  #toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* 場景漂浮標籤 */
+  .island-label {
+    position: fixed;
+    z-index: 4;
+    pointer-events: auto;
+    cursor: pointer;
+    transform: translate(-50%, -100%);
+    background: rgba(18, 25, 42, 0.72);
+    border: 1px solid rgba(240, 201, 117, 0.45);
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    letter-spacing: 0.1em;
+    color: var(--ink);
+    backdrop-filter: blur(6px);
+    white-space: nowrap;
+  }
+  .island-label .dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--gold);
+    margin-right: 5px;
+    box-shadow: 0 0 8px var(--gold);
+  }
+</style>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+
+<!-- 開場畫面 -->
+<div id="intro-overlay">
+  <div class="badge">天工開物・雲海箱庭</div>
+  <h1 class="title">天工六藝・浮空群島</h1>
+  <p class="subtitle">化身古風雲海旅人，親身漫步六座傳統工藝浮島——施展「光翼滑翔」飛越雲海、點亮六座天工靈燈、收集工藝秘寶並與工藝紙人匠師對話！</p>
+  <button id="enter-btn">踏入雲海箱庭</button>
+</div>
+
+<!-- 互動 HUD -->
+<div id="hud">
+  <div class="top-bar">
+    <div class="brand-box">
+      <h2>天工六藝・浮空群島</h2>
+      <p id="location-indicator">目前位置：主島・天工魯班殿</p>
+    </div>
+
+    <div class="quest-bar">
+      <div class="quest-item">🕯️ 靈燈點亮：<b id="count-lantern">0 / 6</b></div>
+      <div class="quest-item">✨ 工藝秘寶：<b id="count-relic">0 / 6</b></div>
+      <div class="quest-item">🪶 光翼能量：<b id="wing-energy">100%</b></div>
+    </div>
+
+    <div class="controls-group">
+      <button class="pill-btn active" id="btn-day">晨曦金暉</button>
+      <button class="pill-btn" id="btn-dusk">暮霞歸雲</button>
+      <button class="pill-btn" id="btn-night">星河燭影</button>
+      <button class="pill-btn" id="btn-cam-mode">視角：跟隨旅人</button>
+    </div>
+  </div>
+
+  <div id="toast">獲得工藝秘寶！</div>
+
+  <button id="interact-prompt">按 <kbd style="background:#f0c975;color:#182238;padding:1px 6px;border-radius:4px;font-weight:bold;">F</kbd> 或點擊互動</button>
+
+  <div class="bottom-dock">
+    <div class="key-hints">
+      <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動 (<kbd>Shift</kbd> 衝刺) ｜ <kbd>Space</kbd> 跳躍 / 展開光翼滑翔飛越浮島 ｜ <kbd>F</kbd> 對話與點燈 ｜ 滑鼠拖曳旋轉視角
+    </div>
+    <div class="island-nav" id="island-nav">
+      <button class="island-tab active" data-index="0">傳送：主島魯班殿</button>
+      <button class="island-tab" data-index="1">東嶼・皮戲台</button>
+      <button class="island-tab" data-index="2">南洲・青瓷窯</button>
+      <button class="island-tab" data-index="3">西峰・榫卯閣</button>
+      <button class="island-tab" data-index="4">北境・金箔亭</button>
+      <button class="island-tab" data-index="5">雲津・風鈴渡</button>
+    </div>
+  </div>
+</div>
+
+<!-- 職人對話與工藝卷宗彈窗 -->
+<div id="dialogue-modal">
+  <div class="dialogue-box">
+    <div class="dlg-header">
+      <div class="dlg-avatar" id="dlg-icon">🎭</div>
+      <div class="dlg-title">
+        <h3 id="dlg-name">駐島匠師</h3>
+        <span id="dlg-role">工藝傳承人</span>
+      </div>
+    </div>
+    <p id="dlg-text">對話內容</p>
+    <div class="dlg-craft-box" id="dlg-craft">工藝知識說明</div>
+    <div class="dlg-actions">
+      <button class="btn-secondary" id="dlg-close">告辭繼續雲遊</button>
+      <button class="btn-primary" id="dlg-action-btn">領取工藝秘寶</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+<script>
+// ==========================================
+// 1. 島嶼與駐島工藝紙人匠師資料庫
+// ==========================================
+const ISLANDS_DATA = [
+  {
+    name: "天工魯班殿",
+    masterName: "魯班傳人・李木匠",
+    masterRole: "傳統大木作與魯班鎖宗師",
+    icon: "🪵",
+    dialogue: "「歡迎來到雲海心臟『天工魯班殿』！你看殿前懸浮的三軸巨鎖，全憑陰陽榫卯咬合，不用一釘一鐵便能千載不墜。若你想往其他浮島拜訪諸位匠師，只需助跑躍出懸崖，按住空白鍵展開光翼滑翔即可！」",
+    craftNote: "【天工秘技・三軸魯班鎖】源自中國古代建築榫卯結構，六根木條於三維空間正交互鎖，拆解與合攏皆考驗空間幾何智慧。",
+    relicName: "黄金魯班心鎖",
+    pos: [0, 2, 0],
+    radius: 14.0,
+    height: 11,
+    foliageColor: 0xe88d4f,
+    rockColor: 0x4c5870,
+    grassColor: 0x5c8a64,
+    robeColor: 0xd96b38
+  },
+  {
+    name: "光影皮戲台",
+    masterName: "皮影國寶・張藝師",
+    masterRole: "台灣傳統牛皮雕刻與皮影戲大師",
+    icon: "🎭",
+    dialogue: "「好戲正要開場！這座戲台的影窗以牛皮刮薄透光製成，每一尊皮影偶都經過選皮、製皮、描稿、鏤刻、敷彩、綴結六道工序。點亮島上的靈燈，光影便會賦予偶戲靈魂。」",
+    craftNote: "【天工秘技・牛皮鏤刻】台灣皮影戲承襲潮州影戲風格，雕刻講究『陽刻』與『陰刻』並用，關節處以麻線綴結，操作時靈活生動。",
+    relicName: "朱紅龍紋皮影偶",
+    pos: [28, 5, -12],
+    radius: 9.2,
+    height: 8.5,
+    foliageColor: 0xd9534f,
+    rockColor: 0x545266,
+    grassColor: 0x628b5e,
+    robeColor: 0xb8292f
+  },
+  {
+    name: "青瓷窯煙嶺",
+    masterName: "柴燒陶匠・林窯主",
+    masterRole: "天青釉柴燒與古龍窯匠師",
+    icon: "🏺",
+    dialogue: "「噓——聽見窯裡松柴爆裂的聲音了嗎？我們依山而建的階梯龍窯正燒到一千兩百八十度！木灰自然飄落在坯體上，冷卻後便會化作雨過天青般的溫潤開片。」",
+    craftNote: "【天工秘技・自然落灰釉】柴燒不施人工化學釉藥，全靠相思木與松柴燃燒的草木灰與陶土高溫熔融，每件作品皆呈現獨一無二的火痕。",
+    relicName: "雨過天青蓮花盞",
+    pos: [18, -1, 24],
+    radius: 9.0,
+    height: 8.0,
+    foliageColor: 0x76b878,
+    rockColor: 0x5c534e,
+    grassColor: 0x6c915b,
+    robeColor: 0x499c8c
+  },
+  {
+    name: "百工榫卯閣",
+    masterName: "斗拱巨匠・陳司阜",
+    masterRole: "傳統廟宇大木作與藻井結構匠師",
+    icon: "🏛️",
+    dialogue: "「抬頭看看這座三層重簷高閣！一層層向外挑出的斗拱就像張開的雙臂，將沉重的屋頂重量層層傳導至立柱，地震來了也能柔韌化解。」",
+    craftNote: "【天工秘技・重昂斗拱】由方形的『斗』與弓形的『拱』層層疊架，兼具力學緩衝與華麗裝飾，是東方木構建築的靈魂。",
+    relicName: "楠木八卦藻井模型",
+    pos: [-27, 4, 10],
+    radius: 9.5,
+    height: 9.5,
+    foliageColor: 0x4e8c6f,
+    rockColor: 0x485263,
+    grassColor: 0x557d5e,
+    robeColor: 0x3b6e8c
+  },
+  {
+    name: "漆藝金箔亭",
+    masterName: "蓬萊漆師・王國寶",
+    masterRole: "天然生漆髹塗與高蒔繪大師",
+    icon: "✨",
+    dialogue: "「大漆是有生命的，它不靠日曬烘乾，而是在溫潤潮濕的蔭室裡『呼吸』氧化才變得堅硬如玉。再以金粉層層堆高描繪紋樣，便是流傳千年的高蒔繪。」",
+    craftNote: "【天工秘技・天然生漆與蒔繪】採自漆樹的天然樹液具有耐酸鹼、防腐防潮特性，結合台灣蓬萊塗技法，色澤歷久彌新。",
+    relicName: "黑推光金箔漆盒",
+    pos: [-16, 7, -25],
+    radius: 8.8,
+    height: 8.2,
+    foliageColor: 0xf2b84b,
+    rockColor: 0x454e66,
+    grassColor: 0x5b8266,
+    robeColor: 0x8f569c
+  },
+  {
+    name: "竹編風鈴渡",
+    masterName: "竹藝巧匠・蘇編師",
+    masterRole: "桂竹篾編織與機關木鳶匠師",
+    icon: "🎋",
+    dialogue: "「台灣高山桂竹韌性極佳，將竹子剖成薄如蟬翼的竹篾，以六角孔與輪口編法交織，既能做成輕巧茶籠，也能紮成乘風翱翔的機關木鳶！」",
+    craftNote: "【天工秘技・剖篾與六角編】竹材須經刮青、蒸煮防蟲、分層劈篾等十餘道工序，編織出的器物透氣輕盈且極具結構張力。",
+    relicName: "六角雲紋桂竹提籃",
+    pos: [2, -3, -32],
+    radius: 8.4,
+    height: 7.5,
+    foliageColor: 0x88c973,
+    rockColor: 0x4e5c6e,
+    grassColor: 0x679468,
+    robeColor: 0x6b9e48
+  }
+];
+
+// ==========================================
+// 2. 初始化場景、相機、渲染器
+// ==========================================
+const container = document.getElementById('canvas-container');
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x8eb4e0, 0.0062);
+
+const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.4, 480);
+camera.position.set(0, 16, 28);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+container.appendChild(renderer.domElement);
+
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.maxDistance = 120;
+controls.minDistance = 4.5;
+controls.maxPolarAngle = Math.PI * 0.49;
+
+// ==========================================
+// 3. 天空穹頂著色器與光照
+// ==========================================
+const skyUniforms = {
+  topColor: { value: new THREE.Color(0x2d5a9e) },
+  midColor: { value: new THREE.Color(0x8bb6e8) },
+  bottomColor: { value: new THREE.Color(0xf7d7b5) },
+  sunColor: { value: new THREE.Color(0xfff1cc) },
+  sunDir: { value: new THREE.Vector3(0.5, 0.45, -0.7).normalize() }
+};
+
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  depthWrite: false,
+  uniforms: skyUniforms,
+  vertexShader: `
+    varying vec3 vWorldPosition;
+    void main() {
+      vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+      vWorldPosition = worldPosition.xyz;
+      gl_Position = projectionMatrix * viewMatrix * worldPosition;
+    }
+  `,
+  fragmentShader: `
+    uniform vec3 topColor;
+    uniform vec3 midColor;
+    uniform vec3 bottomColor;
+    uniform vec3 sunColor;
+    uniform vec3 sunDir;
+    varying vec3 vWorldPosition;
+    void main() {
+      vec3 dir = normalize(vWorldPosition);
+      float h = dir.y;
+      vec3 col = mix(bottomColor, midColor, smoothstep(-0.15, 0.25, h));
+      col = mix(col, topColor, smoothstep(0.25, 0.85, h));
+      float sunAmt = max(dot(dir, sunDir), 0.0);
+      col += sunColor * pow(sunAmt, 18.0) * 0.45;
+      col += sunColor * pow(sunAmt, 160.0) * 0.9;
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `
+});
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(280, 32, 24), skyMat));
+
+const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x6e5a4f, 0.88);
+scene.add(hemiLight);
+
+const dirLight = new THREE.DirectionalLight(0xfff0d4, 1.45);
+dirLight.position.set(55, 72, -45);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.set(2048, 2048);
+dirLight.shadow.camera.near = 10;
+dirLight.shadow.camera.far = 210;
+const shadowBound = 68;
+dirLight.shadow.camera.left = -shadowBound;
+dirLight.shadow.camera.right = shadowBound;
+dirLight.shadow.camera.top = shadowBound;
+dirLight.shadow.camera.bottom = -shadowBound;
+dirLight.shadow.bias = -0.0005;
+scene.add(dirLight);
+
+// ==========================================
+// 4. 地形高度函數（供建築放置與角色碰撞共用）
+// ==========================================
+function pseudoNoise(x, z) {
+  return Math.sin(x * 0.28) * Math.cos(z * 0.28) * 0.5 +
+         Math.sin(x * 0.65 + z * 0.45) * 0.3 +
+         Math.cos(x * 1.3 - z * 1.1) * 0.2;
+}
+
+function getIslandLocalSurfaceY(lx, lz, radius, isMain) {
+  const dist = Math.hypot(lx, lz);
+  const norm = Math.min(dist / radius, 1.0);
+  let h = (1 - Math.pow(norm, 1.8)) * (isMain ? 2.2 : 1.5);
+  h += pseudoNoise(lx * 0.45, lz * 0.45) * 0.45 * (1 - norm * 0.6);
+
+  if (isMain) {
+    h += 2.0 * Math.exp(-(Math.pow(Math.hypot(lx - 4.8, lz + 3.8), 2)) / 18);
+    h += 1.5 * Math.exp(-(Math.pow(Math.hypot(lx + 5.5, lz - 3.0), 2)) / 14);
+    h -= 1.0 * Math.exp(-(Math.pow(Math.hypot(lx - 3.2, lz - 4.8), 2)) / 10);
+  }
+  return h;
+}
+
+// ==========================================
+// 5. 遊戲可操作主角建模（三頭身古風雙丸子頭＋漢服＋披帛＋提燈）
+// ==========================================
+function createPlayerCharacter() {
+  const group = new THREE.Group();
+
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xffe4d1, roughness: 0.55 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: 0x1e1c26, roughness: 0.75 });
+  const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xd9483b, roughness: 0.5, side: THREE.DoubleSide });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xf5cb6c, metalness: 0.65, roughness: 0.3 });
+  const innerRobeMat = new THREE.MeshStandardMaterial({ color: 0xfaf3e6, roughness: 0.7 });
+  const outerSkirtMat = new THREE.MeshStandardMaterial({ color: 0x5ab8a0, roughness: 0.68, side: THREE.DoubleSide });
+  const sashMat = new THREE.MeshStandardMaterial({ color: 0xe36b3c, roughness: 0.6 });
+  const silkMat = new THREE.MeshBasicMaterial({
+    color: 0xffe9b3,
+    transparent: true,
+    opacity: 0.75,
+    side: THREE.DoubleSide
+  });
+
+  // 1. 雙足繡花鞋
+  const shoeGeo = new THREE.BoxGeometry(0.14, 0.1, 0.22);
+  const leftLeg = new THREE.Mesh(shoeGeo, sashMat);
+  leftLeg.position.set(-0.13, 0.06, 0.02);
+  const rightLeg = new THREE.Mesh(shoeGeo, sashMat);
+  rightLeg.position.set(0.13, 0.06, 0.02);
+  group.add(leftLeg, rightLeg);
+
+  // 2. 交領漢服長裙與上襦
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.44, 0.78, 14), outerSkirtMat);
+  skirt.position.y = 0.48;
+  skirt.castShadow = true;
+  group.add(skirt);
+
+  const bodice = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.23, 0.34, 12), innerRobeMat);
+  bodice.position.y = 0.98;
+  bodice.castShadow = true;
+  group.add(bodice);
+
+  // 束腰錦帶與垂墜宮絛
+  const waistBand = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.235, 0.1, 12), sashMat);
+  waistBand.position.y = 0.85;
+  const tassel = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.38, 0.03), ribbonMat);
+  tassel.position.set(0, 0.64, 0.24);
+  group.add(waistBand, tassel);
+
+  // 廣袖雙臂（左臂自然垂擺，右臂前伸提燈）
+  const sleeveGeo = new THREE.CylinderGeometry(0.08, 0.16, 0.42, 8);
+  const leftArm = new THREE.Mesh(sleeveGeo, innerRobeMat);
+  leftArm.position.set(-0.28, 0.92, 0);
+  leftArm.rotation.z = 0.28;
+  group.add(leftArm);
+
+  const rightArmGroup = new THREE.Group();
+  rightArmGroup.position.set(0.26, 1.04, 0.05);
+  const rightSleeve = new THREE.Mesh(sleeveGeo, innerRobeMat);
+  rightSleeve.position.set(0.06, -0.14, 0.14);
+  rightSleeve.rotation.x = -0.65;
+  rightSleeve.rotation.z = -0.22;
+  rightArmGroup.add(rightSleeve);
+
+  // 右手古風六角提燈
+  const lanternGroup = new THREE.Group();
+  lanternGroup.position.set(0.12, -0.34, 0.34);
+
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.36, 6), goldMat);
+  stick.rotation.x = Math.PI / 2.4;
+  stick.position.set(0, 0.12, -0.08);
+  lanternGroup.add(stick);
+
+  const lanternCap = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.09, 6), sashMat);
+  lanternCap.position.y = 0.08;
+  const lanternBody = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.11, 0.09, 0.18, 6),
+    new THREE.MeshBasicMaterial({ color: 0xffdf85 })
+  );
+  lanternBody.position.y = -0.04;
+  const lanternBase = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.06, 0.04, 6), goldMat);
+  lanternBase.position.y = -0.14;
+  const lanternLight = new THREE.PointLight(0xffcf70, 0.85, 6.5);
+  lanternLight.position.y = -0.04;
+
+  lanternGroup.add(lanternCap, lanternBody, lanternBase, lanternLight);
+  rightArmGroup.add(lanternGroup);
+  group.add(rightArmGroup);
+
+  // 3. 環繞肩臂的流仙披帛
+  const piboCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.34, 0.68, 0.18),
+    new THREE.Vector3(-0.38, 1.15, -0.14),
+    new THREE.Vector3(0, 1.24, -0.26),
+    new THREE.Vector3(0.38, 1.15, -0.14),
+    new THREE.Vector3(0.36, 0.65, 0.16)
+  ]);
+  const piboMesh = new THREE.Mesh(new THREE.TubeGeometry(piboCurve, 24, 0.032, 6, false), silkMat);
+  group.add(piboMesh);
+
+  // 4. 三頭身大頭＋左右雙丸子頭＋飄動髮帶
+  const headGroup = new THREE.Group();
+  headGroup.position.y = 1.48;
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 18, 16), skinMat);
+  head.castShadow = true;
+  headGroup.add(head);
+
+  const hairCap = new THREE.Mesh(
+    new THREE.SphereGeometry(0.375, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.56),
+    hairMat
+  );
+  hairCap.rotation.x = -0.22;
+  headGroup.add(hairCap);
+
+  const eyeGeo = new THREE.SphereGeometry(0.042, 8, 8);
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x26222e });
+  const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+  eyeL.position.set(-0.12, -0.02, 0.33);
+  const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
+  eyeR.position.set(0.12, -0.02, 0.33);
+
+  const blushGeo = new THREE.CircleGeometry(0.055, 10);
+  const blushMat = new THREE.MeshBasicMaterial({ color: 0xf5989d, transparent: true, opacity: 0.65 });
+  const blushL = new THREE.Mesh(blushGeo, blushMat);
+  blushL.position.set(-0.20, -0.08, 0.29);
+  blushL.rotation.y = -0.55;
+  const blushR = new THREE.Mesh(blushGeo, blushMat);
+  blushR.position.set(0.20, -0.08, 0.29);
+  blushR.rotation.y = 0.55;
+  headGroup.add(eyeL, eyeR, blushL, blushR);
+
+  // 左右兩顆丸子頭＋金環髮圈＋長髮帶
+  const bunGeo = new THREE.SphereGeometry(0.16, 14, 12);
+  const ringGeo = new THREE.TorusGeometry(0.13, 0.022, 8, 18);
+
+  const leftBun = new THREE.Mesh(bunGeo, hairMat);
+  leftBun.position.set(-0.32, 0.30, -0.02);
+  const leftRing = new THREE.Mesh(ringGeo, goldMat);
+  leftRing.position.set(-0.27, 0.25, -0.02);
+  leftRing.rotation.set(Math.PI / 2, 0.65, 0);
+
+  const rightBun = new THREE.Mesh(bunGeo, hairMat);
+  rightBun.position.set(0.32, 0.30, -0.02);
+  const rightRing = new THREE.Mesh(ringGeo, goldMat);
+  rightRing.position.set(0.27, 0.25, -0.02);
+  rightRing.rotation.set(Math.PI / 2, -0.65, 0);
+
+  const ribbonGeo = new THREE.BoxGeometry(0.05, 0.52, 0.015);
+  const ribbonL = new THREE.Mesh(ribbonGeo, ribbonMat);
+  ribbonL.position.set(-0.38, 0.02, -0.08);
+  ribbonL.rotation.z = 0.14;
+  const ribbonR = new THREE.Mesh(ribbonGeo, ribbonMat);
+  ribbonR.position.set(0.38, 0.02, -0.08);
+  ribbonR.rotation.z = -0.14;
+
+  headGroup.add(leftBun, leftRing, rightBun, rightRing, ribbonL, ribbonR);
+  group.add(headGroup);
+
+  // 5. 滑翔光翼
+  const wingGroup = new THREE.Group();
+  wingGroup.position.set(0, 1.05, -0.18);
+  wingGroup.visible = false;
+  const wingMat = new THREE.MeshBasicMaterial({
+    color: 0xffe599,
+    transparent: true,
+    opacity: 0.78,
+    side: THREE.DoubleSide
+  });
+  const wingShape = new THREE.BufferGeometry();
+  wingShape.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+    0, 0, 0,   1.85, 0.45, -0.35,   0.4, -0.35, -0.2,
+    0, 0, 0,  -1.85, 0.45, -0.35,  -0.4, -0.35, -0.2
+  ]), 3));
+  wingGroup.add(new THREE.Mesh(wingShape, wingMat));
+  group.add(wingGroup);
+
+  // 腳下光環
+  const auraRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.45, 0.56, 24),
+    new THREE.MeshBasicMaterial({ color: 0xf0c975, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+  );
+  auraRing.rotation.x = -Math.PI / 2;
+  auraRing.position.y = 0.04;
+  group.add(auraRing);
+
+  return { group, leftLeg, rightLeg, cape: piboMesh, ribbonL, ribbonR, lanternGroup, wingGroup, auraRing };
+}
+
+// ==========================================
+// 6. 駐島工藝紙人匠師 NPC 建模（皮影紙人偶＋各自工藝元素融合）
+// ==========================================
+function createMasterNPC(x, y, z, robeColor = 0xb8292f, craftIdx = 0) {
+  const npcGroup = new THREE.Group();
+  npcGroup.position.set(x, y, z);
+
+  const paperDoll = new THREE.Group();
+  npcGroup.add(paperDoll);
+
+  const paperRobeMat = new THREE.MeshStandardMaterial({
+    color: robeColor,
+    roughness: 0.42,
+    metalness: 0.15,
+    emissive: robeColor,
+    emissiveIntensity: 0.22,
+    side: THREE.DoubleSide
+  });
+  const parchmentMat = new THREE.MeshStandardMaterial({
+    color: 0xfff0d4,
+    roughness: 0.45,
+    emissive: 0x4a3515,
+    emissiveIntensity: 0.25
+  });
+  const goldTrimMat = new THREE.MeshStandardMaterial({
+    color: 0xf5cb6c,
+    metalness: 0.75,
+    roughness: 0.25
+  });
+  const inkMat = new THREE.MeshStandardMaterial({ color: 0x222533, roughness: 0.8 });
+
+  // 1. 皮影竹籤立架
+  const standStick = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 1.5, 6), goldTrimMat);
+  standStick.position.set(0, 0.75, -0.06);
+  paperDoll.add(standStick);
+
+  // 2. 扁平層疊紙人偶身軀（剪紙镂刻金邊 + 薄片牛皮質感）
+  const lowerRobe = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.78, 0.055), paperRobeMat);
+  lowerRobe.position.set(0, 0.46, 0);
+  lowerRobe.castShadow = true;
+
+  const trimFrame = new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.80, 0.035), goldTrimMat);
+  trimFrame.position.set(0, 0.46, -0.015);
+
+  const upperTorso = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.56, 0.065), paperRobeMat);
+  upperTorso.position.set(0, 1.08, 0.01);
+  upperTorso.castShadow = true;
+
+  const collarPatch = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.32, 0.075), parchmentMat);
+  collarPatch.position.set(0, 1.18, 0.015);
+
+  paperDoll.add(trimFrame, lowerRobe, upperTorso, collarPatch);
+
+  // 3. 扁平剪紙頭像與長鬚
+  const headDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.06, 16), parchmentMat);
+  headDisc.rotation.x = Math.PI / 2;
+  headDisc.position.set(0, 1.62, 0.015);
+  headDisc.castShadow = true;
+
+  const eyePatch = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 0.07), inkMat);
+  eyePatch.position.set(0.06, 1.64, 0.02);
+  const beardPaper = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.36, 0.04), parchmentMat);
+  beardPaper.position.set(0.08, 1.34, 0.03);
+  paperDoll.add(headDisc, eyePatch, beardPaper);
+
+  // 4. 扁平關節雙臂（綴結金釘）
+  const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.58, 0.05), paperRobeMat);
+  leftArm.position.set(-0.44, 1.04, 0.02);
+  leftArm.rotation.z = 0.22;
+
+  const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.58, 0.05), paperRobeMat);
+  rightArm.position.set(0.44, 1.08, 0.03);
+  rightArm.rotation.z = -0.45;
+
+  const jointL = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), goldTrimMat);
+  jointL.position.set(-0.36, 1.26, 0.04);
+  const jointR = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), goldTrimMat);
+  jointR.position.set(0.36, 1.26, 0.04);
+  paperDoll.add(leftArm, rightArm, jointL, jointR);
+
+  // 5. 六位職人各自融合專屬工藝元素造型
+  if (craftIdx === 0) {
+    // 【主島・魯班木藝紙人】：魯班木冠 + 背負三軸榫卯十字木架 + 手持木工曲尺
+    const woodCrown = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.16, 0.12), goldTrimMat);
+    woodCrown.position.set(0, 1.92, 0.01);
+    const crossA = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.12, 0.08), goldTrimMat);
+    crossA.position.set(0, 1.28, -0.08);
+    crossA.rotation.z = 0.78;
+    const crossB = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.12, 0.08), paperRobeMat);
+    crossB.position.set(0, 1.28, -0.08);
+    crossB.rotation.z = -0.78;
+    const ruler = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 0.06), goldTrimMat);
+    ruler.position.set(0.62, 0.92, 0.06);
+    paperDoll.add(woodCrown, crossA, crossB, ruler);
+
+  } else if (craftIdx === 1) {
+    // 【東嶼・皮影國寶紙人】：武生雉雞翎頭冠 + 手持迷你皮影小偶
+    const operaHat = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.30, 0.22, 8), inkMat);
+    operaHat.position.set(0, 1.94, 0.01);
+    const featherL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.65, 0.02), goldTrimMat);
+    featherL.position.set(-0.22, 2.24, 0);
+    featherL.rotation.z = 0.35;
+    const featherR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.65, 0.02), goldTrimMat);
+    featherR.position.set(0.22, 2.24, 0);
+    featherR.rotation.z = -0.35;
+    const miniPuppet = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.22, 0),
+      new THREE.MeshBasicMaterial({ color: 0xffe08c })
+    );
+    miniPuppet.scale.z = 0.2;
+    miniPuppet.position.set(0.68, 1.15, 0.08);
+    paperDoll.add(operaHat, featherL, featherR, miniPuppet);
+
+  } else if (craftIdx === 2) {
+    // 【南洲・柴燒青瓷紙人】：陶工方巾帽 + 手捧天青釉蓮花瓷瓶
+    const potterCap = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.18, 0.12), inkMat);
+    potterCap.position.set(0, 1.90, 0.01);
+    const celadonVase = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.14, 0.10, 0.42, 12),
+      new THREE.MeshStandardMaterial({ color: 0x7ee0ca, roughness: 0.2, metalness: 0.25 })
+    );
+    celadonVase.position.set(0.58, 0.96, 0.08);
+    paperDoll.add(potterCap, celadonVase);
+
+  } else if (craftIdx === 3) {
+    // 【西峰・百工榫卯閣紙人】：頭頂重昂斗拱建築冠飾 + 捲軸藍圖
+    const dougongBase = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.10, 0.14), paperRobeMat);
+    dougongBase.position.set(0, 1.90, 0.01);
+    const dougongTop = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.10, 0.16), goldTrimMat);
+    dougongTop.position.set(0, 2.00, 0.01);
+    const scroll = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.48, 8), parchmentMat);
+    scroll.position.set(0.56, 0.94, 0.06);
+    scroll.rotation.z = 0.4;
+    paperDoll.add(dougongBase, dougongTop, scroll);
+
+  } else if (craftIdx === 4) {
+    // 【北境・蓬萊漆藝紙人】：黑推光金邊高冠 + 手持描金蒔繪圓漆盤
+    const lacquerCrown = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.24, 0.10), inkMat);
+    lacquerCrown.position.set(0, 1.94, 0.01);
+    const lacquerPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.04, 16), inkMat);
+    lacquerPlate.rotation.x = Math.PI / 2;
+    lacquerPlate.position.set(0.60, 0.96, 0.08);
+    const plateRim = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.02, 8, 20), goldTrimMat);
+    plateRim.position.set(0.60, 0.96, 0.10);
+    paperDoll.add(lacquerCrown, lacquerPlate, plateRim);
+
+  } else if (craftIdx === 5) {
+    // 【雲津・竹編風鈴紙人】：寬簷六角竹編斗笠 + 懸掛風鈴
+    const bambooHat = new THREE.Mesh(
+      new THREE.ConeGeometry(0.56, 0.26, 6),
+      new THREE.MeshStandardMaterial({ color: 0xd9b86c, roughness: 0.65 })
+    );
+    bambooHat.position.set(0, 1.96, 0.02);
+    const windBell = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.20, 8), goldTrimMat);
+    windBell.position.set(0.62, 0.88, 0.06);
+    paperDoll.add(bambooHat, windBell);
+  }
+
+  // 頭頂任務菱形光標
+  const marker = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), new THREE.MeshBasicMaterial({ color: 0xf0c975 }));
+  marker.position.y = 2.55;
+  npcGroup.add(marker);
+
+  return { group: npcGroup, paperDoll, marker };
+}
+
+// ==========================================
+// 7. 建築與自然物件工廠（細緻化建模）
+// ==========================================
+const animatedProps = [];
+
+function createStylizedTree(x, y, z, scale = 1, leafColor = 0xe88d4f) {
+  const group = new THREE.Group();
+  group.position.set(x, y, z);
+
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x593d2b, roughness: 0.9 });
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16 * scale, 0.28 * scale, 1.6 * scale, 7), trunkMat);
+  trunk.position.y = 0.8 * scale;
+  trunk.castShadow = true;
+  group.add(trunk);
+
+  const baseCol = new THREE.Color(leafColor);
+  const lightCol = baseCol.clone().offsetHSL(0.02, 0.05, 0.12);
+  const darkCol = baseCol.clone().offsetHSL(-0.02, -0.05, -0.1);
+
+  [
+    { pos: [0, 2.1, 0], r: 1.15, col: baseCol },
+    { pos: [0.65, 1.85, 0.3], r: 0.85, col: lightCol },
+    { pos: [-0.6, 1.9, -0.25], r: 0.9, col: darkCol },
+    { pos: [0.1, 2.65, -0.1], r: 0.8, col: lightCol }
+  ].forEach(p => {
+    const mesh = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(p.r * scale, 1),
+      new THREE.MeshStandardMaterial({ color: p.col, roughness: 0.78, flatShading: true })
+    );
+    mesh.position.set(p.pos[0] * scale, p.pos[1] * scale, p.pos[2] * scale);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  });
+
+  return group;
+}
+
+function createInteractiveLantern(x, y, z, islandIdx) {
+  const group = new THREE.Group();
+  group.position.set(x, y, z);
+
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8c939e, roughness: 0.88, flatShading: true });
+  const unlitMat = new THREE.MeshStandardMaterial({ color: 0x454c59, roughness: 0.6 });
+
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 0.28, 6), stoneMat);
+  base.position.y = 0.14;
+  const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.95, 6), stoneMat);
+  pillar.position.y = 0.72;
+  const firebox = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.38, 6), unlitMat);
+  firebox.position.y = 1.35;
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(0.54, 0.4, 6), stoneMat);
+  roof.position.y = 1.72;
+
+  const beam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.18, 0.42, 7.5, 12, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xffe28a, transparent: true, opacity: 0.32, side: THREE.DoubleSide })
+  );
+  beam.position.y = 4.5;
+  beam.visible = false;
+
+  [base, pillar, roof].forEach(m => { m.castShadow = true; group.add(m); });
+  group.add(firebox, beam);
+
+  return { group, firebox, beam, lit: false, islandIdx };
+}
+
+function createRelicPickup(x, y, z, islandIdx) {
+  const group = new THREE.Group();
+  group.position.set(x, y + 1.1, z);
+
+  const core = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.38, 0),
+    new THREE.MeshBasicMaterial({ color: 0x7ef5d0 })
+  );
+  const halo = new THREE.Mesh(
+    new THREE.TorusGeometry(0.58, 0.035, 8, 24),
+    new THREE.MeshBasicMaterial({ color: 0xf0c975 })
+  );
+  group.add(core, halo);
+
+  return { group, core, halo, baseY: y + 1.1, collected: false, islandIdx };
+}
+
+function createOrientalPavilion(options = {}) {
+  const {
+    scale = 1, tiers = 2, pillarColor = 0xb83b2b,
+    roofColor = 0x263248, goldTrim = true, hasScreen = false
+  } = options;
+
+  const group = new THREE.Group();
+  group.scale.setScalar(scale);
+
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x9aa3b2, roughness: 0.85 });
+  const pillarMat = new THREE.MeshStandardMaterial({ color: pillarColor, roughness: 0.55 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: roofColor, roughness: 0.45, metalness: 0.15, flatShading: true });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xf0c975, roughness: 0.3, metalness: 0.7 });
+
+  const base1 = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.85, 0.35, 8), stoneMat);
+  base1.position.y = 0.175;
+  base1.receiveShadow = true;
+  const base2 = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.35, 0.3, 8), stoneMat);
+  base2.position.y = 0.5;
+  base2.receiveShadow = true;
+  group.add(base1, base2);
+
+  let currentY = 0.65;
+  for (let t = 0; t < tiers; t++) {
+    const tierScale = 1 - t * 0.22;
+    const h = 1.9 * tierScale;
+    const r = 1.75 * tierScale;
+
+    for (let p = 0; p < 6; p++) {
+      const ang = (p / 6) * Math.PI * 2;
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.11 * tierScale, 0.12 * tierScale, h, 8), pillarMat);
+      pillar.position.set(Math.cos(ang) * r, currentY + h / 2, Math.sin(ang) * r);
+      pillar.castShadow = true;
+      group.add(pillar);
+    }
+
+    const core = new THREE.Mesh(
+      new THREE.CylinderGeometry(r * 0.72, r * 0.72, h * 0.88, 6),
+      hasScreen && t === 0
+        ? new THREE.MeshBasicMaterial({ color: 0xffe09e })
+        : new THREE.MeshStandardMaterial({ color: 0x3b2a26, roughness: 0.8 })
+    );
+    core.position.y = currentY + h / 2;
+    group.add(core);
+
+    const roofY = currentY + h;
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(r * 1.55, 1.15 * tierScale, 6), roofMat);
+    roof.position.y = roofY + 0.5 * tierScale;
+    roof.castShadow = true;
+    group.add(roof);
+
+    for (let c = 0; c < 6; c++) {
+      const ang = (c / 6) * Math.PI * 2;
+      const eave = new THREE.Mesh(new THREE.ConeGeometry(0.18 * tierScale, 0.65 * tierScale, 4), goldTrim ? goldMat : roofMat);
+      eave.position.set(Math.cos(ang) * r * 1.48, roofY + 0.18 * tierScale, Math.sin(ang) * r * 1.48);
+      eave.rotation.z = -Math.cos(ang) * 0.95;
+      eave.rotation.x = Math.sin(ang) * 0.95;
+      group.add(eave);
+    }
+    currentY = roofY + 0.75 * tierScale;
+  }
+
+  const finial = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), goldMat);
+  finial.position.y = currentY + 0.35;
+  group.add(finial);
+
+  return group;
+}
+
+function createLubanLock(x, y, z, scale = 1) {
+  const group = new THREE.Group();
+  group.position.set(x, y, z);
+
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xf5cb6c, metalness: 0.75, roughness: 0.25 });
+  const jadeMat = new THREE.MeshStandardMaterial({ color: 0x5ec9a7, metalness: 0.3, roughness: 0.3 });
+  const barLen = 3.0 * scale, barThick = 0.4 * scale;
+
+  [
+    { size: [barLen, barThick, barThick], offset: [0, barThick * 0.6, 0], mat: goldMat },
+    { size: [barLen, barThick, barThick], offset: [0, -barThick * 0.6, 0], mat: goldMat },
+    { size: [barThick, barLen, barThick], offset: [barThick * 0.6, 0, 0], mat: jadeMat },
+    { size: [barThick, barLen, barThick], offset: [-barThick * 0.6, 0, 0], mat: jadeMat },
+    { size: [barThick, barThick, barLen], offset: [0, 0, barThick * 0.6], mat: goldMat },
+    { size: [barThick, barThick, barLen], offset: [0, 0, -barThick * 0.6], mat: goldMat }
+  ].forEach(a => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(...a.size), a.mat);
+    m.position.set(...a.offset);
+    m.castShadow = true;
+    group.add(m);
+  });
+
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(2.2 * scale, 0.04 * scale, 8, 48),
+    new THREE.MeshBasicMaterial({ color: 0xffe49e, transparent: true, opacity: 0.65 })
+  );
+  ring.rotation.x = Math.PI / 3;
+  group.add(ring);
+
+  animatedProps.push({ type: 'luban', mesh: group, ring, baseY: y });
+  return group;
+}
+
+function createDragonKiln(x, y, z) {
+  const group = new THREE.Group();
+  group.position.set(x, y, z);
+  const brickMat = new THREE.MeshStandardMaterial({ color: 0x7a4b3a, roughness: 0.9, flatShading: true });
+  for (let i = 0; i < 4; i++) {
+    const chamber = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.0, 1.3, 8, 1, false, 0, Math.PI), brickMat);
+    chamber.rotation.z = Math.PI / 2;
+    chamber.rotation.y = Math.PI / 2;
+    chamber.position.set(0, i * 0.45 + 0.4, -i * 1.15);
+    chamber.castShadow = true;
+    group.add(chamber);
+  }
+  const fire = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff7b29 }));
+  fire.position.set(0, 0.35, 0.55);
+  const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 3.2, 8), brickMat);
+  chimney.position.set(0, 2.5, -3.8);
+  group.add(fire, chimney);
+  return group;
+}
+
+function createWaterfall(x, y, z, dropHeight = 14) {
+  const group = new THREE.Group();
+  group.position.set(x, y, z);
+  const stream = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.6, dropHeight, 4, 12),
+    new THREE.MeshBasicMaterial({ color: 0xa6e3ff, transparent: true, opacity: 0.72 })
+  );
+  stream.position.y = -dropHeight / 2;
+  const mist = new THREE.Mesh(
+    new THREE.RingGeometry(0.5, 2.2, 16),
+    new THREE.MeshBasicMaterial({ color: 0xe0f5ff, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
+  );
+  mist.rotation.x = -Math.PI / 2;
+  mist.position.y = -dropHeight + 0.2;
+  group.add(stream, mist);
+  animatedProps.push({ type: 'waterfall', mist });
+  return group;
+}
+
+// ==========================================
+// 8. 建構六座浮空群島與互動物件清單
+// ==========================================
+const islandGroups = [];
+const labelElements = [];
+const interactables = [];
+
+ISLANDS_DATA.forEach((data, idx) => {
+  const isMain = idx === 0;
+  const islandGroup = new THREE.Group();
+  islandGroup.position.set(...data.pos);
+  scene.add(islandGroup);
+
+  const rockMat = new THREE.MeshStandardMaterial({ color: data.rockColor, roughness: 0.92, flatShading: true });
+  const mainConeGeo = new THREE.ConeGeometry(data.radius * 0.96, data.height, 14, 4);
+  const posAttr = mainConeGeo.attributes.position;
+  for (let i = 0; i < posAttr.count; i++) {
+    const vx = posAttr.getX(i), vy = posAttr.getY(i), vz = posAttr.getZ(i);
+    if (vy < data.height * 0.42) {
+      const n = pseudoNoise(vx * 0.5, vz * 0.5) * 1.3;
+      posAttr.setX(i, vx + n);
+      posAttr.setZ(i, vz + n);
+    }
+  }
+  mainConeGeo.computeVertexNormals();
+  const mainCone = new THREE.Mesh(mainConeGeo, rockMat);
+  mainCone.rotation.x = Math.PI;
+  mainCone.position.y = -data.height / 2;
+  mainCone.castShadow = true;
+  mainCone.receiveShadow = true;
+  islandGroup.add(mainCone);
+
+  const subRockCount = isMain ? 7 : 4;
+  for (let s = 0; s < subRockCount; s++) {
+    const ang = (s / subRockCount) * Math.PI * 2 + idx;
+    const dist = data.radius * (0.85 + Math.random() * 0.35);
+    const subR = (1.1 + Math.random() * 1.4) * (isMain ? 1.2 : 0.9);
+    const subH = (3.5 + Math.random() * 4.5);
+    const subMesh = new THREE.Mesh(new THREE.ConeGeometry(subR, subH, 7), rockMat);
+    subMesh.rotation.x = Math.PI;
+    subMesh.position.set(Math.cos(ang) * dist, -subH * 0.45 - Math.random() * 2, Math.sin(ang) * dist);
+    subMesh.castShadow = true;
+    islandGroup.add(subMesh);
+  }
+
+  const discGeo = new THREE.CircleGeometry(data.radius, 32);
+  discGeo.rotateX(-Math.PI / 2);
+  const dPos = discGeo.attributes.position;
+  for (let i = 0; i < dPos.count; i++) {
+    dPos.setY(i, getIslandLocalSurfaceY(dPos.getX(i), dPos.getZ(i), data.radius, isMain));
+  }
+  discGeo.computeVertexNormals();
+  const grassMesh = new THREE.Mesh(
+    discGeo,
+    new THREE.MeshStandardMaterial({ color: data.grassColor, roughness: 0.85, flatShading: true })
+  );
+  grassMesh.position.y = 0.05;
+  grassMesh.receiveShadow = true;
+  islandGroup.add(grassMesh);
+
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(data.radius * 0.97, 0.55, 6, 24), rockMat);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = -0.1;
+  islandGroup.add(rim);
+
+  if (idx === 0) {
+    const hall = createOrientalPavilion({ scale: 1.3, tiers: 2, pillarColor: 0xc43c2b, roofColor: 0x222d44 });
+    hall.position.set(0, getIslandLocalSurfaceY(0, -1.5, data.radius, true), -1.5);
+    islandGroup.add(hall);
+    islandGroup.add(createLubanLock(0, getIslandLocalSurfaceY(0, 4.2, data.radius, true) + 3.2, 4.2, 0.9));
+    islandGroup.add(createWaterfall(5.5, 0.2, 12.2, 16));
+  } else if (idx === 1) {
+    const stage = createOrientalPavilion({ scale: 1.15, tiers: 1, pillarColor: 0xd93829, roofColor: 0x2b2338, hasScreen: true });
+    stage.position.set(0, getIslandLocalSurfaceY(0, -1.5, data.radius, false), -1.5);
+    islandGroup.add(stage);
+  } else if (idx === 2) {
+    islandGroup.add(createDragonKiln(-1.5, getIslandLocalSurfaceY(-1.5, 0.5, data.radius, false), 0.5));
+    const pav = createOrientalPavilion({ scale: 0.85, tiers: 1, pillarColor: 0x8f563b, roofColor: 0x385952 });
+    pav.position.set(2.8, getIslandLocalSurfaceY(2.8, -2.0, data.radius, false), -2.0);
+    islandGroup.add(pav);
+  } else if (idx === 3) {
+    const tower = createOrientalPavilion({ scale: 1.2, tiers: 3, pillarColor: 0x8c4a27, roofColor: 0x293b36 });
+    tower.position.set(0, getIslandLocalSurfaceY(0, -1.2, data.radius, false), -1.2);
+    islandGroup.add(tower);
+  } else if (idx === 4) {
+    const goldPav = createOrientalPavilion({ scale: 1.1, tiers: 2, pillarColor: 0x1c1c24, roofColor: 0xd49b35, goldTrim: true });
+    goldPav.position.set(0, getIslandLocalSurfaceY(0, -1.2, data.radius, false), -1.2);
+    islandGroup.add(goldPav);
+  } else if (idx === 5) {
+    const bamPav = createOrientalPavilion({ scale: 1.0, tiers: 1, pillarColor: 0x6e8c4a, roofColor: 0xc9a659 });
+    bamPav.position.set(0, getIslandLocalSurfaceY(0, -1.5, data.radius, false), -1.5);
+    islandGroup.add(bamPav);
+  }
+
+  // 配置工藝紙人匠師 NPC
+  const npcLocalX = isMain ? -2.6 : -2.2;
+  const npcLocalZ = isMain ? 3.5 : 2.2;
+  const npcLocalY = getIslandLocalSurfaceY(npcLocalX, npcLocalZ, data.radius, isMain);
+  const npcObj = createMasterNPC(npcLocalX, npcLocalY, npcLocalZ, data.robeColor, idx);
+  islandGroup.add(npcObj.group);
+  interactables.push({
+    type: 'npc',
+    islandIdx: idx,
+    localPos: new THREE.Vector3(npcLocalX, npcLocalY, npcLocalZ),
+    obj: npcObj,
+    data: data
+  });
+
+  // 配置可點亮的天工靈燈
+  const lanLocalX = isMain ? 2.8 : 2.4;
+  const lanLocalZ = isMain ? 3.5 : 2.2;
+  const lanLocalY = getIslandLocalSurfaceY(lanLocalX, lanLocalZ, data.radius, isMain);
+  const lanternObj = createInteractiveLantern(lanLocalX, lanLocalY, lanLocalZ, idx);
+  islandGroup.add(lanternObj.group);
+  interactables.push({
+    type: 'lantern',
+    islandIdx: idx,
+    localPos: new THREE.Vector3(lanLocalX, lanLocalY, lanLocalZ),
+    obj: lanternObj,
+    data: data
+  });
+
+  // 配置可收集的工藝秘寶
+  const relLocalX = isMain ? 4.5 : 0.0;
+  const relLocalZ = isMain ? -4.5 : 4.2;
+  const relLocalY = getIslandLocalSurfaceY(relLocalX, relLocalZ, data.radius, isMain);
+  const relicObj = createRelicPickup(relLocalX, relLocalY, relLocalZ, idx);
+  islandGroup.add(relicObj.group);
+  interactables.push({
+    type: 'relic',
+    islandIdx: idx,
+    localPos: new THREE.Vector3(relLocalX, relLocalY, relLocalZ),
+    obj: relicObj,
+    data: data
+  });
+
+  // 環島樹木
+  const treeCount = isMain ? 15 : 8;
+  for (let t = 0; t < treeCount; t++) {
+    const ang = (t / treeCount) * Math.PI * 2 + idx * 0.7;
+    const dist = data.radius * (0.56 + (t % 3) * 0.12);
+    const tx = Math.cos(ang) * dist, tz = Math.sin(ang) * dist;
+    if (isMain && tz > 2 && Math.abs(tx) < 5) continue;
+    const ty = getIslandLocalSurfaceY(tx, tz, data.radius, isMain);
+    islandGroup.add(createStylizedTree(tx, ty, tz, 0.75 + (t % 4) * 0.16, data.foliageColor));
+  }
+
+  islandGroups.push({ group: islandGroup, baseY: data.pos[1], phase: idx * 1.15, data, isMain });
+
+  // 空間標籤
+  const label = document.createElement('div');
+  label.className = 'island-label';
+  label.innerHTML = `<span class="dot"></span>${data.name}`;
+  label.addEventListener('click', () => teleportToIsland(idx));
+  document.body.appendChild(label);
+  labelElements.push({ el: label, pos: new THREE.Vector3(data.pos[0], data.pos[1] + (isMain ? 8.5 : 6.2), data.pos[2]) });
+});
+
+// ==========================================
+// 9. 雲海、機關木鳶與金色光蝶粒子
+// ==========================================
+const cloudMat = new THREE.MeshStandardMaterial({
+  color: 0xffffff, roughness: 0.95, transparent: true, opacity: 0.85, flatShading: true
+});
+const clouds = [];
+for (let c = 0; c < 65; c++) {
+  const cluster = new THREE.Group();
+  for (let p = 0; p < 3 + (c % 3); p++) {
+    const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(3.2 + Math.random() * 4.5, 1), cloudMat);
+    mesh.position.set((p - 1) * 3.5, (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 2.5);
+    mesh.scale.y = 0.52;
+    cluster.add(mesh);
+  }
+  const angle = Math.random() * Math.PI * 2, dist = 12 + Math.random() * 88;
+  cluster.position.set(Math.cos(angle) * dist, -11 - Math.random() * 8, Math.sin(angle) * dist);
+  scene.add(cluster);
+  clouds.push({ mesh: cluster, speed: 0.015 + Math.random() * 0.02 });
+}
+
+const kites = [];
+for (let k = 0; k < 5; k++) {
+  const kite = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.4, 5), new THREE.MeshStandardMaterial({ color: 0xd99b52 }));
+  body.rotation.x = Math.PI / 2;
+  const wingGeo = new THREE.BufferGeometry();
+  wingGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+    0, 0, 0.3, 1.6, 0.15, -0.3, 0, 0, -0.4,
+    0, 0, 0.3, -1.6, 0.15, -0.3, 0, 0, -0.4
+  ]), 3));
+  wingGeo.computeVertexNormals();
+  kite.add(body, new THREE.Mesh(wingGeo, new THREE.MeshBasicMaterial({ color: 0xfff3d1, side: THREE.DoubleSide })));
+  scene.add(kite);
+  kites.push({ mesh: kite, radius: 22 + k * 7, height: 11 + (k % 3) * 4, speed: 0.22 + k * 0.04, offset: k * 1.3 });
+}
+
+const pGeo = new THREE.BufferGeometry();
+const pPositions = new Float32Array(320 * 3);
+for (let i = 0; i < 320; i++) {
+  pPositions[i * 3] = (Math.random() - 0.5) * 115;
+  pPositions[i * 3 + 1] = -4 + Math.random() * 36;
+  pPositions[i * 3 + 2] = (Math.random() - 0.5) * 115;
+}
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+const fireflies = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0xffe699, size: 0.42, transparent: true, opacity: 0.85 }));
+scene.add(fireflies);
+
+// ==========================================
+// 10. 玩家控制器與物理（走路、Shift 衝刺、跳躍、光翼滑翔）
+// ==========================================
+const player = createPlayerCharacter();
+scene.add(player.group);
+
+const playerState = {
+  pos: new THREE.Vector3(0, 5.5, 7.5),
+  vel: new THREE.Vector3(0, 0, 0),
+  yaw: Math.PI,
+  isGrounded: false,
+  isGliding: false,
+  wingEnergy: 100,
+  walkCycle: 0,
+  currentIslandIdx: 0
+};
+
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Space') {
+    if (playerState.isGrounded) {
+      playerState.vel.y = 9.5;
+      playerState.isGrounded = false;
+    } else if (!playerState.isGliding && playerState.wingEnergy > 5) {
+      playerState.isGliding = true;
+      player.wingGroup.visible = true;
+    }
+  }
+  if (e.code === 'KeyF') {
+    triggerInteraction();
+  }
+});
+window.addEventListener('keyup', e => {
+  keys[e.code] = false;
+  if (e.code === 'Space') {
+    playerState.isGliding = false;
+    player.wingGroup.visible = false;
+  }
+});
+
+function getGroundInfo(worldX, worldZ, currentY) {
+  for (let i = 0; i < islandGroups.length; i++) {
+    const isl = islandGroups[i];
+    const lx = worldX - isl.group.position.x;
+    const lz = worldZ - isl.group.position.z;
+    const dist = Math.hypot(lx, lz);
+    if (dist <= isl.data.radius * 0.98) {
+      const surfaceWorldY = isl.group.position.y + getIslandLocalSurfaceY(lx, lz, isl.data.radius, isl.isMain) + 0.05;
+      if (currentY >= surfaceWorldY - 1.5 && currentY <= surfaceWorldY + 1.2) {
+        return { onGround: true, groundY: surfaceWorldY, islandIdx: i };
+      }
+    }
+  }
+  return { onGround: false, groundY: -999, islandIdx: -1 };
+}
+
+function teleportToIsland(idx) {
+  const isl = islandGroups[idx];
+  const spawnZ = isl.isMain ? 7.5 : 4.8;
+  const localY = getIslandLocalSurfaceY(0, spawnZ, isl.data.radius, isl.isMain);
+  playerState.pos.set(isl.group.position.x, isl.group.position.y + localY + 0.3, isl.group.position.z + spawnZ);
+  playerState.vel.set(0, 0, 0);
+  playerState.isGliding = false;
+  player.wingGroup.visible = false;
+  playerState.wingEnergy = 100;
+
+  document.querySelectorAll('.island-tab').forEach(b => b.classList.toggle('active', Number(b.dataset.index) === idx));
+  showToast(`已乘風抵達【${isl.data.name}】`);
+}
+
+// ==========================================
+// 11. 互動系統（對話、點燈、收集秘寶）
+// ==========================================
+let nearestInteractable = null;
+let litCount = 0;
+let relicCount = 0;
+const collectedRelics = new Set();
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+function updateQuestHUD() {
+  document.getElementById('count-lantern').textContent = `${litCount} / 6`;
+  document.getElementById('count-relic').textContent = `${relicCount} / 6`;
+}
+
+function triggerInteraction() {
+  const modal = document.getElementById('dialogue-modal');
+  if (modal.classList.contains('open')) {
+    modal.classList.remove('open');
+    return;
+  }
+  if (!nearestInteractable) return;
+
+  const item = nearestInteractable;
+  if (item.type === 'lantern') {
+    if (!item.obj.lit) {
+      item.obj.lit = true;
+      item.obj.firebox.material = new THREE.MeshBasicMaterial({ color: 0xffdf85 });
+      item.obj.beam.visible = true;
+      litCount++;
+      updateQuestHUD();
+      showToast(`🕯️ 點亮了【${item.data.name}】天工靈燈！光翼能量完全恢復`);
+      playerState.wingEnergy = 100;
+    } else {
+      showToast(`這座靈燈已熊熊燃燒，照亮雲海航道。`);
+    }
+  } else if (item.type === 'relic') {
+    if (!item.obj.collected) {
+      item.obj.collected = true;
+      item.obj.group.visible = false;
+      if (!collectedRelics.has(item.data.relicName)) {
+        collectedRelics.add(item.data.relicName);
+        relicCount++;
+        updateQuestHUD();
+      }
+      showToast(`✨ 收集到工藝秘寶：【${item.data.relicName}】！`);
+    }
+  } else if (item.type === 'npc') {
+    openDialogue(item.data, item.islandIdx);
+  }
+}
+
+function openDialogue(data, idx) {
+  document.getElementById('dlg-icon').textContent = data.icon;
+  document.getElementById('dlg-name').textContent = data.masterName;
+  document.getElementById('dlg-role').textContent = `${data.name}・${data.masterRole}`;
+  document.getElementById('dlg-text').textContent = data.dialogue;
+  document.getElementById('dlg-craft').textContent = data.craftNote;
+
+  const actionBtn = document.getElementById('dlg-action-btn');
+  const alreadyGot = collectedRelics.has(data.relicName);
+  actionBtn.textContent = alreadyGot ? `已收藏【${data.relicName}】` : `拜師領取【${data.relicName}】`;
+  actionBtn.onclick = () => {
+    if (!collectedRelics.has(data.relicName)) {
+      collectedRelics.add(data.relicName);
+      relicCount++;
+      updateQuestHUD();
+      const relItem = interactables.find(it => it.type === 'relic' && it.islandIdx === idx);
+      if (relItem) { relItem.obj.collected = true; relItem.obj.group.visible = false; }
+      showToast(`🎁 獲贈匠師信物：【${data.relicName}】！`);
+    }
+    document.getElementById('dialogue-modal').classList.remove('open');
+  };
+
+  document.getElementById('dialogue-modal').classList.add('open');
+}
+
+document.getElementById('interact-prompt').addEventListener('click', triggerInteraction);
+document.getElementById('dlg-close').addEventListener('click', () => {
+  document.getElementById('dialogue-modal').classList.remove('open');
+});
+
+// ==========================================
+// 12. UI 按鈕與天色切換
+// ==========================================
+let followPlayerCam = true;
+
+document.getElementById('enter-btn').addEventListener('click', () => {
+  document.getElementById('intro-overlay').classList.add('hidden');
+  document.getElementById('hud').classList.add('visible');
+  teleportToIsland(0);
+});
+
+document.querySelectorAll('.island-tab').forEach(btn => {
+  btn.addEventListener('click', () => teleportToIsland(Number(btn.dataset.index)));
+});
+
+document.getElementById('btn-cam-mode').addEventListener('click', (e) => {
+  followPlayerCam = !followPlayerCam;
+  e.target.textContent = followPlayerCam ? '視角：跟隨旅人' : '視角：自由俯瞰';
+  if (!followPlayerCam) {
+    camera.position.set(0, 38, 76);
+    controls.target.set(0, 2, 0);
+  }
+});
+
+const MOODS = {
+  day: { top: 0x2d5a9e, mid: 0x8bb6e8, bottom: 0xf7d7b5, fog: 0x8eb4e0, sun: 0xfff0d4, sunInt: 1.45, cloud: 0xffffff },
+  dusk: { top: 0x2b2454, mid: 0xb85d6f, bottom: 0xffb36b, fog: 0xc97b77, sun: 0xff9e5e, sunInt: 1.35, cloud: 0xffd2b8 },
+  night: { top: 0x0b1226, mid: 0x1a2c4e, bottom: 0x35537a, fog: 0x162440, sun: 0x9ec5ff, sunInt: 0.65, cloud: 0x6b84b0 }
+};
+
+function setMood(key, id) {
+  const m = MOODS[key];
+  skyUniforms.topColor.value.setHex(m.top);
+  skyUniforms.midColor.value.setHex(m.mid);
+  skyUniforms.bottomColor.value.setHex(m.bottom);
+  scene.fog.color.setHex(m.fog);
+  dirLight.color.setHex(m.sun);
+  dirLight.intensity = m.sunInt;
+  cloudMat.color.setHex(m.cloud);
+  ['btn-day', 'btn-dusk', 'btn-night'].forEach(b => document.getElementById(b).classList.toggle('active', b === id));
+}
+document.getElementById('btn-day').addEventListener('click', () => setMood('day', 'btn-day'));
+document.getElementById('btn-dusk').addEventListener('click', () => setMood('dusk', 'btn-dusk'));
+document.getElementById('btn-night').addEventListener('click', () => setMood('night', 'btn-night'));
+
+// ==========================================
+// 13. 主動畫與物理更新迴圈
+// ==========================================
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.getElapsedTime();
+
+  // 13.1 浮島呼吸律動
+  islandGroups.forEach(item => {
+    item.group.position.y = item.baseY + Math.sin(t * 0.85 + item.phase) * 0.35;
+  });
+
+  // 13.2 動態機關、皮影紙人偶律動與秘寶旋轉
+  animatedProps.forEach(prop => {
+    if (prop.type === 'luban') {
+      prop.mesh.rotation.y = t * 0.45;
+      prop.mesh.rotation.x = Math.sin(t * 0.6) * 0.25;
+      prop.ring.rotation.z = t * 0.8;
+    } else if (prop.type === 'waterfall') {
+      prop.mist.scale.setScalar(1 + Math.sin(t * 3.5) * 0.15);
+    }
+  });
+
+  interactables.forEach(it => {
+    if (it.type === 'npc') {
+      it.obj.marker.rotation.y = t * 2.2;
+      it.obj.marker.position.y = 2.55 + Math.sin(t * 3) * 0.1;
+      if (it.obj.paperDoll) {
+        it.obj.paperDoll.rotation.z = Math.sin(t * 2.4 + it.islandIdx) * 0.06;
+        it.obj.paperDoll.rotation.y = Math.sin(t * 1.4 + it.islandIdx) * 0.18;
+      }
+    } else if (it.type === 'relic' && !it.obj.collected) {
+      it.obj.group.rotation.y = t * 2.0;
+      it.obj.group.position.y = it.obj.baseY + Math.sin(t * 2.8) * 0.18;
+    }
+  });
+
+  // 13.3 玩家移動、Shift 衝刺、跳躍與光翼滑翔物理
+  const modalOpen = document.getElementById('dialogue-modal').classList.contains('open');
+  if (!modalOpen) {
+    const camForward = new THREE.Vector3();
+    camera.getWorldDirection(camForward);
+    camForward.y = 0;
+    camForward.normalize();
+    const camRight = new THREE.Vector3().crossVectors(camForward, new THREE.Vector3(0, 1, 0)).normalize();
+
+    const moveDir = new THREE.Vector3();
+    if (keys['KeyW'] || keys['ArrowUp']) moveDir.add(camForward);
+    if (keys['KeyS'] || keys['ArrowDown']) moveDir.sub(camForward);
+    if (keys['KeyD'] || keys['ArrowRight']) moveDir.add(camRight);
+    if (keys['KeyA'] || keys['ArrowLeft']) moveDir.sub(camRight);
+
+    const isMoving = moveDir.lengthSq() > 0.001;
+    const isSprinting = keys['ShiftLeft'] || keys['ShiftRight'];
+    if (isMoving) {
+      moveDir.normalize();
+      const speed = playerState.isGliding ? 14.0 : (isSprinting ? 13.8 : 8.2);
+      playerState.pos.x += moveDir.x * speed * dt;
+      playerState.pos.z += moveDir.z * speed * dt;
+
+      const targetYaw = Math.atan2(moveDir.x, moveDir.z);
+      let diff = targetYaw - playerState.yaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      playerState.yaw += diff * 10 * dt;
+
+      playerState.walkCycle += dt * (isSprinting ? 16 : 11);
+    } else {
+      playerState.walkCycle = 0;
+    }
+
+    if (playerState.isGliding && playerState.wingEnergy > 0) {
+      playerState.vel.y = Math.max(playerState.vel.y - 4.5 * dt, -1.6);
+      playerState.wingEnergy = Math.max(0, playerState.wingEnergy - 14 * dt);
+      if (playerState.wingEnergy <= 0) {
+        playerState.isGliding = false;
+        player.wingGroup.visible = false;
+      }
+    } else {
+      playerState.vel.y -= 22.0 * dt;
+    }
+
+    playerState.pos.y += playerState.vel.y * dt;
+
+    const ground = getGroundInfo(playerState.pos.x, playerState.pos.z, playerState.pos.y);
+    if (ground.onGround && playerState.vel.y <= 0) {
+      playerState.pos.y = ground.groundY;
+      playerState.vel.y = 0;
+      playerState.isGrounded = true;
+      playerState.isGliding = false;
+      player.wingGroup.visible = false;
+      playerState.wingEnergy = Math.min(100, playerState.wingEnergy + 35 * dt);
+
+      if (playerState.currentIslandIdx !== ground.islandIdx) {
+        playerState.currentIslandIdx = ground.islandIdx;
+        document.getElementById('location-indicator').textContent = `目前位置：${ISLANDS_DATA[ground.islandIdx].name}`;
+      }
+    } else {
+      playerState.isGrounded = false;
+    }
+
+    if (playerState.pos.y < -22) {
+      showToast('🌬️ 雲海上升氣流將你托回浮島！');
+      teleportToIsland(Math.max(0, playerState.currentIslandIdx));
+    }
+
+    document.getElementById('wing-energy').textContent = `${Math.round(playerState.wingEnergy)}%`;
+
+    player.group.position.copy(playerState.pos);
+    player.group.rotation.y = playerState.yaw;
+
+    if (playerState.isGliding) {
+      player.group.rotation.x = 0.35;
+      player.wingGroup.rotation.z = Math.sin(t * 12) * 0.08;
+    } else {
+      player.group.rotation.x = 0;
+      player.leftLeg.rotation.x = isMoving && playerState.isGrounded ? Math.sin(playerState.walkCycle) * 0.55 : 0;
+      player.rightLeg.rotation.x = isMoving && playerState.isGrounded ? -Math.sin(playerState.walkCycle) * 0.55 : 0;
+    }
+    player.cape.scale.z = 1 + Math.sin(t * 4) * 0.06 + (isMoving ? 0.15 : 0);
+    if (player.ribbonL && player.ribbonR) {
+      player.ribbonL.rotation.z = 0.14 + Math.sin(t * 6) * 0.08 + (isMoving ? 0.18 : 0);
+      player.ribbonR.rotation.z = -0.14 - Math.sin(t * 6) * 0.08 - (isMoving ? 0.18 : 0);
+    }
+  }
+
+  // 13.4 偵測最近可互動對象
+  nearestInteractable = null;
+  let minDist = 3.2;
+  const worldVec = new THREE.Vector3();
+
+  interactables.forEach(it => {
+    if (it.type === 'relic' && it.obj.collected) return;
+    const islPos = islandGroups[it.islandIdx].group.position;
+    worldVec.copy(it.localPos).add(islPos);
+    const d = playerState.pos.distanceTo(worldVec);
+    if (d < minDist) {
+      minDist = d;
+      nearestInteractable = it;
+    }
+  });
+
+  const promptEl = document.getElementById('interact-prompt');
+  if (nearestInteractable && !modalOpen) {
+    let label = '';
+    if (nearestInteractable.type === 'npc') label = `與【${nearestInteractable.data.masterName}】對話`;
+    else if (nearestInteractable.type === 'lantern') label = nearestInteractable.obj.lit ? '檢視天工靈燈' : '點亮【天工靈燈】';
+    else if (nearestInteractable.type === 'relic') label = `拾取【${nearestInteractable.data.relicName}】`;
+    promptEl.innerHTML = `按 <kbd style="background:#f0c975;color:#182238;padding:1px 6px;border-radius:4px;font-weight:bold;">F</kbd> 或點擊：${label}`;
+    promptEl.classList.add('show');
+  } else {
+    promptEl.classList.remove('show');
+  }
+
+  // 13.5 跟隨相機平滑追蹤旅人
+  if (followPlayerCam) {
+    const prevTarget = controls.target.clone();
+    const desiredTarget = new THREE.Vector3(playerState.pos.x, playerState.pos.y + 1.5, playerState.pos.z);
+    controls.target.lerp(desiredTarget, 0.14);
+    const deltaMove = controls.target.clone().sub(prevTarget);
+    camera.position.add(deltaMove);
+  }
+  controls.update();
+
+  clouds.forEach(c => {
+    c.mesh.position.x += c.speed;
+    if (c.mesh.position.x > 105) c.mesh.position.x = -105;
+  });
+
+  kites.forEach(k => {
+    const a = t * k.speed + k.offset;
+    const nx = Math.cos(a) * k.radius, nz = Math.sin(a) * k.radius;
+    const ny = k.height + Math.sin(t * 1.5 + k.offset) * 1.4;
+    k.mesh.position.set(nx, ny, nz);
+    k.mesh.lookAt(Math.cos(a + 0.05) * k.radius, ny, Math.sin(a + 0.05) * k.radius);
+  });
+
+  fireflies.rotation.y = t * 0.04;
+
+  const hudVisible = document.getElementById('hud').classList.contains('visible');
+  labelElements.forEach((lbl, i) => {
+    if (!hudVisible) { lbl.el.style.opacity = '0'; return; }
+    const wp = lbl.pos.clone();
+    wp.y += Math.sin(t * 0.85 + islandGroups[i].phase) * 0.35;
+    wp.project(camera);
+    if (wp.z > 1) {
+      lbl.el.style.opacity = '0';
+    } else {
+      lbl.el.style.left = `${(wp.x * 0.5 + 0.5) * window.innerWidth}px`;
+      lbl.el.style.top = `${(-wp.y * 0.5 + 0.5) * window.innerHeight}px`;
+      lbl.el.style.opacity = '1';
+    }
+  });
+
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+animate();
+</script>
+</body>
+</html>
