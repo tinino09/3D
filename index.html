@@ -1,0 +1,2154 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>工藝選物店 | 3D 導覽</title>
+<style>
+  :root {
+    --ink: #f7f2e7;
+    --ink-dim: rgba(247, 242, 231, 0.78);
+    --gold: #f0c975;
+    --vermilion: #d95d39;
+    --jade: #6bc4a6;
+    --panel-bg: rgba(16, 23, 38, 0.88);
+    --panel-border: rgba(240, 201, 117, 0.36);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #1b2748;
+    color: var(--ink);
+    font-family: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+    user-select: none;
+  }
+  #canvas-container { position: fixed; inset: 0; z-index: 1; touch-action: none; }
+
+  /* 開場遮罩 */
+  #intro-overlay {
+    position: fixed; inset: 0; z-index: 40;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 45%, rgba(34, 48, 82, 0.52), rgba(12, 17, 30, 0.92));
+    backdrop-filter: blur(8px);
+    transition: opacity 0.8s ease, visibility 0.8s ease;
+    text-align: center; padding: 24px;
+  }
+  #intro-overlay.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+  .badge {
+    border: 1px solid var(--gold); color: var(--gold);
+    padding: 5px 18px; font-size: 12.5px; letter-spacing: 0.28em;
+    margin-bottom: 16px; background: rgba(240, 201, 117, 0.08);
+  }
+  h1.title {
+    font-size: clamp(34px, 5vw, 56px); margin: 0 0 14px;
+    letter-spacing: 0.24em; font-weight: 700;
+    text-shadow: 0 4px 24px rgba(0, 0, 0, 0.55);
+  }
+  .subtitle {
+    max-width: 620px; font-size: 15px; line-height: 1.9;
+    color: var(--ink-dim); margin-bottom: 28px; letter-spacing: 0.06em;
+  }
+  #enter-btn {
+    background: linear-gradient(135deg, #e06a3b, #c24627);
+    color: #fff9f0; border: 1px solid rgba(255, 224, 178, 0.55);
+    padding: 13px 42px; font-size: 16px; font-family: inherit;
+    letter-spacing: 0.22em; border-radius: 999px; cursor: pointer;
+    box-shadow: 0 10px 30px rgba(217, 93, 57, 0.45);
+    transition: transform 0.22s ease, box-shadow 0.22s ease;
+  }
+  #enter-btn:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 14px 36px rgba(217, 93, 57, 0.65); }
+
+  /* 精簡 HUD */
+  #hud {
+    position: fixed; inset: 0; z-index: 6; pointer-events: none;
+    opacity: 0; visibility: hidden; transition: opacity 0.8s ease, visibility 0.8s ease;
+  }
+  #hud.visible { opacity: 1; visibility: visible; }
+  #hud:not(.visible) * { pointer-events: none !important; }
+
+  .top-bar {
+    position: absolute; top: 14px; left: 16px; right: 16px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    gap: 10px; flex-wrap: wrap;
+  }
+  .brand-box {
+    background: var(--panel-bg); border: 1px solid var(--panel-border);
+    backdrop-filter: blur(12px); padding: 9px 18px; border-radius: 12px;
+    pointer-events: auto;
+  }
+  .brand-box h2 { margin: 0; font-size: 17px; letter-spacing: 0.2em; color: var(--gold); }
+  .brand-box p { margin: 2px 0 0; font-size: 12px; color: var(--ink-dim); letter-spacing: 0.05em; }
+
+  .controls-group {
+    display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end;
+    pointer-events: auto; align-items: center;
+  }
+  .pill-btn {
+    background: var(--panel-bg); border: 1px solid var(--panel-border);
+    color: var(--ink); padding: 7px 12px; border-radius: 999px;
+    font-family: inherit; font-size: 12px; letter-spacing: 0.05em;
+    cursor: pointer; backdrop-filter: blur(12px); transition: all 0.2s ease;
+    display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+  }
+  .pill-btn:hover { background: rgba(240, 201, 117, 0.2); border-color: var(--gold); color: var(--gold); }
+  .pill-btn.active { background: var(--gold); border-color: #fff3d1; color: #182238; font-weight: 700; }
+  .pill-btn.cart-btn {
+    background: linear-gradient(135deg, rgba(224, 106, 59, 0.92), rgba(194, 70, 39, 0.95));
+    border-color: rgba(255, 224, 178, 0.6); color: #fff9f0; font-weight: 600;
+  }
+  .badge-count {
+    background: #fff9f0; color: #c24627;
+    padding: 1px 6px; border-radius: 999px; font-size: 11px; font-weight: 700;
+  }
+  .badge-count.gold { background: var(--gold); color: #182238; }
+
+  /* 底部優雅導覽列 */
+  .bottom-dock {
+    position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    width: 100%; pointer-events: none;
+  }
+  .key-hints {
+    background: rgba(14, 20, 34, 0.72); border: 1px solid rgba(255, 255, 255, 0.16);
+    padding: 4px 14px; border-radius: 999px; font-size: 11.5px; color: var(--ink-dim);
+  }
+  .key-hints kbd {
+    background: rgba(240, 201, 117, 0.18); border: 1px solid rgba(240, 201, 117, 0.4);
+    color: var(--gold); padding: 1px 5px; border-radius: 4px; font-family: monospace; font-size: 10.5px; margin: 0 2px;
+  }
+  .island-nav {
+    display: flex; gap: 5px; background: var(--panel-bg);
+    border: 1px solid var(--panel-border); padding: 5px 8px;
+    border-radius: 999px; backdrop-filter: blur(14px);
+    pointer-events: auto; max-width: 94vw; overflow-x: auto;
+  }
+  .island-tab {
+    background: transparent; border: 1px solid transparent; color: var(--ink-dim);
+    padding: 6px 13px; border-radius: 999px; font-family: inherit;
+    font-size: 12.5px; letter-spacing: 0.06em; white-space: nowrap; cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .island-tab:hover { color: var(--ink); background: rgba(255, 255, 255, 0.08); }
+  .island-tab.active { background: var(--gold); border-color: #fff3d1; color: #182238; font-weight: 700; }
+
+  #interact-prompt {
+    position: absolute; bottom: 98px; left: 50%; transform: translateX(-50%) scale(0.96);
+    background: rgba(18, 25, 42, 0.92); border: 1px solid var(--gold); color: var(--gold);
+    padding: 8px 20px; border-radius: 999px; font-size: 13px; letter-spacing: 0.06em;
+    pointer-events: auto; cursor: pointer; opacity: 0; visibility: hidden;
+    transition: all 0.22s ease; box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+  }
+  #interact-prompt.show { opacity: 1; visibility: visible; transform: translateX(-50%) scale(1); }
+
+  /* 語音導覽浮動字幕條 */
+  #voice-bar {
+    position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%);
+    z-index: 20; width: min(560px, calc(100vw - 32px));
+    background: rgba(12, 18, 32, 0.92); border: 1px solid var(--gold);
+    border-radius: 14px; padding: 10px 16px; backdrop-filter: blur(12px);
+    display: none; flex-direction: column; gap: 6px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.55);
+  }
+  #voice-bar.show { display: flex; }
+  .voice-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .voice-title { font-size: 12.5px; color: var(--gold); font-weight: 700; letter-spacing: 0.08em; }
+  .voice-controls { display: flex; gap: 6px; }
+  .voice-btn {
+    background: rgba(240, 201, 117, 0.14); border: 1px solid rgba(240, 201, 117, 0.45);
+    color: var(--ink); padding: 3px 10px; border-radius: 999px; font-size: 11.5px;
+    cursor: pointer; font-family: inherit;
+  }
+  .voice-btn:hover { background: var(--gold); color: #182238; }
+  .voice-sub { font-size: 13px; line-height: 1.65; color: var(--ink); }
+
+  /* 右側雜誌風介紹欄 */
+  #side-drawer {
+    position: fixed; top: 14px; right: 14px; bottom: 14px;
+    width: min(460px, calc(100vw - 28px)); z-index: 22;
+    background: linear-gradient(170deg, rgba(18, 26, 44, 0.94), rgba(12, 18, 32, 0.96));
+    border: 1px solid var(--panel-border); border-radius: 18px;
+    backdrop-filter: blur(18px); box-shadow: -12px 16px 48px rgba(0, 0, 0, 0.55);
+    display: flex; flex-direction: column;
+    transform: translateX(calc(100% + 28px)); opacity: 0; pointer-events: none;
+    transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+    user-select: text;
+  }
+  #side-drawer.open { transform: translateX(0); opacity: 1; pointer-events: auto; }
+  .drawer-header {
+    padding: 16px 20px 12px; border-bottom: 1px solid rgba(240, 201, 117, 0.2);
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+  }
+  .drawer-kicker { font-size: 10.5px; letter-spacing: 0.22em; color: var(--jade); margin-bottom: 3px; }
+  .drawer-title { margin: 0; font-size: 20px; color: var(--gold); letter-spacing: 0.1em; }
+  .drawer-subtitle { margin: 3px 0 0; font-size: 12px; color: var(--ink-dim); }
+  .drawer-close {
+    background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.2);
+    color: var(--ink); width: 32px; height: 32px; border-radius: 50%; cursor: pointer; font-size: 15px; flex-shrink: 0;
+  }
+  .drawer-close:hover { background: rgba(217, 93, 57, 0.38); border-color: var(--vermilion); }
+
+  .drawer-tabs {
+    display: flex; gap: 6px; padding: 10px 18px 8px;
+    border-bottom: 1px solid rgba(240, 201, 117, 0.14); flex-wrap: wrap;
+  }
+  .dtab-btn {
+    background: transparent; border: 1px solid rgba(240, 201, 117, 0.25);
+    color: var(--ink-dim); padding: 5px 11px; border-radius: 999px;
+    font-family: inherit; font-size: 12px; cursor: pointer; transition: all 0.2s ease;
+  }
+  .dtab-btn.active { background: rgba(240, 201, 117, 0.22); border-color: var(--gold); color: var(--gold); font-weight: 700; }
+  .drawer-body { flex: 1; overflow-y: auto; padding: 16px 20px 24px; }
+  .drawer-body::-webkit-scrollbar { width: 5px; }
+  .drawer-body::-webkit-scrollbar-thumb { background: rgba(240, 201, 117, 0.3); border-radius: 999px; }
+
+  .dpanel { display: none; }
+  .dpanel.active { display: block; }
+
+  .portrait-box {
+    width: 100%; height: auto; max-height: 360px; border-radius: 12px; overflow: hidden;
+    background: rgba(12,18,32,0.55); border: 1px solid rgba(240,201,117,0.28);
+    margin-bottom: 14px; display: flex; align-items: center; justify-content: center;
+  }
+  .portrait-box img { width: 100%; height: auto; max-height: 360px; object-fit: contain; object-position: center; display: block; }
+  .mag-lead { font-size: 14px; line-height: 1.9; color: var(--ink); margin: 0 0 14px; }
+  .mag-box {
+    background: rgba(255, 255, 255, 0.04); border-left: 2.5px solid var(--gold);
+    padding: 11px 14px; border-radius: 0 10px 10px 0;
+    font-size: 13px; line-height: 1.8; color: var(--ink-dim); margin-bottom: 13px;
+  }
+  .mag-box strong { color: var(--gold); }
+  .mag-chip {
+    font-size: 11px; padding: 3px 9px; border-radius: 999px;
+    background: rgba(107, 196, 166, 0.14); border: 1px solid rgba(107, 196, 166, 0.4); color: var(--jade);
+  }
+
+  /* 分步驟工法圖解 */
+  .step-timeline { display: flex; flex-direction: column; gap: 10px; margin: 10px 0 14px; }
+  .step-item {
+    display: flex; gap: 11px; align-items: flex-start;
+    background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(240, 201, 117, 0.22);
+    border-radius: 11px; padding: 10px 12px;
+  }
+  .step-num {
+    width: 26px; height: 26px; border-radius: 50%;
+    background: rgba(240, 201, 117, 0.18); border: 1px solid var(--gold);
+    color: var(--gold); display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; flex-shrink: 0;
+  }
+  .step-content h5 { margin: 0 0 3px; font-size: 13.5px; color: var(--gold); }
+  .step-content p { margin: 0; font-size: 12px; line-height: 1.65; color: var(--ink-dim); }
+
+  /* Before / After 滑動比較拉桿 */
+  .ba-wrapper {
+    position: relative; width: 100%; height: 210px; border-radius: 12px; overflow: hidden;
+    border: 1px solid rgba(240, 201, 117, 0.35); margin: 12px 0; background: #101726;
+  }
+  .ba-wrapper img {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none;
+  }
+  .ba-after-layer {
+    position: absolute; inset: 0; width: 50%; overflow: hidden;
+    border-right: 2px solid var(--gold);
+  }
+  .ba-after-layer img { width: 418px; max-width: none; height: 100%; }
+  .ba-label {
+    position: absolute; top: 8px; padding: 2px 8px; border-radius: 999px;
+    background: rgba(12, 18, 32, 0.8); color: var(--gold); font-size: 11px; z-index: 2;
+  }
+  .ba-label.left { left: 8px; } .ba-label.right { right: 8px; }
+  .ba-slider {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    opacity: 0; cursor: ew-resize; z-index: 3; margin: 0;
+  }
+
+  /* 輕量手作互動 & 小測驗 */
+  .mini-lab {
+    margin-top: 14px; background: rgba(0, 0, 0, 0.28);
+    border: 1px dashed rgba(240, 201, 117, 0.42); border-radius: 12px;
+    padding: 13px; text-align: center;
+  }
+  .mini-lab h5 { margin: 0 0 5px; color: var(--jade); font-size: 13.5px; }
+  .mini-lab p { margin: 0 0 10px; font-size: 12px; color: var(--ink-dim); line-height: 1.6; }
+  .wood-slots { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+  .wood-piece {
+    padding: 7px 12px; background: rgba(240, 201, 117, 0.12);
+    border: 1px solid var(--gold); border-radius: 8px; color: var(--gold);
+    font-size: 12.5px; cursor: pointer;
+  }
+  .weave-grid { display: grid; grid-template-columns: repeat(4, 42px); gap: 5px; justify-content: center; margin: 8px auto; }
+  .weave-cell {
+    width: 42px; height: 42px; border-radius: 7px; border: 1px solid rgba(240, 201, 117, 0.4);
+    background: #354732; color: #fff; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 15px;
+  }
+  .weave-cell.alt { background: #c9a659; color: #2b2210; }
+  .quiz-box {
+    margin-top: 14px; background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(107, 196, 166, 0.35); border-radius: 12px; padding: 13px;
+  }
+  .quiz-opt {
+    display: block; width: 100%; text-align: left; margin-top: 7px;
+    background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(240, 201, 117, 0.25);
+    color: var(--ink); padding: 8px 12px; border-radius: 8px; font-family: inherit;
+    font-size: 12.5px; cursor: pointer;
+  }
+  .quiz-opt:hover { border-color: var(--gold); background: rgba(240, 201, 117, 0.14); }
+  .quiz-opt.correct { border-color: var(--jade); background: rgba(107, 196, 166, 0.25); color: #fff; }
+  .quiz-opt.wrong { border-color: #f28b82; background: rgba(217, 93, 57, 0.22); }
+
+  /* 側欄商品列表 */
+  .drawer-products { display: flex; flex-direction: column; gap: 10px; }
+  .dprod-card {
+    display: flex; gap: 11px; background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(240, 201, 117, 0.24); border-radius: 12px;
+    padding: 10px; cursor: pointer; transition: border-color 0.2s ease, background 0.2s ease;
+    position: relative;
+  }
+  .dprod-card:hover { border-color: var(--gold); background: rgba(240, 201, 117, 0.08); }
+  .dprod-thumb {
+    width: 78px; height: 78px; border-radius: 8px;
+    background: linear-gradient(135deg, rgba(240,201,117,0.16), rgba(107,196,166,0.14));
+    display: flex; align-items: center; justify-content: center; font-size: 28px; flex-shrink: 0; overflow: hidden;
+  }
+  .dprod-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .dprod-info { flex: 1; min-width: 0; }
+  .dprod-info h4 { margin: 0 0 3px; font-size: 14px; color: var(--ink); padding-right: 26px; }
+  .dprod-price { font-size: 13px; color: var(--gold); font-weight: 700; margin-bottom: 3px; }
+  .dprod-sub { font-size: 11.5px; color: var(--ink-dim); line-height: 1.45; }
+  .fav-btn {
+    position: absolute; top: 8px; right: 8px; background: transparent; border: none;
+    font-size: 17px; cursor: pointer; padding: 2px; line-height: 1;
+  }
+  .pd-hero-img {
+    width: 100%; height: 200px; border-radius: 12px;
+    background: linear-gradient(135deg, rgba(240,201,117,0.16), rgba(107,196,166,0.14));
+    display: flex; align-items: center; justify-content: center; font-size: 56px; margin-bottom: 12px; overflow: hidden;
+  }
+  .pd-hero-img img { width: 100%; height: 100%; object-fit: cover; }
+
+  /* 按鈕 */
+  .btn-primary {
+    background: linear-gradient(135deg, #e06a3b, #c24627); color: #fff;
+    border: 1px solid rgba(255, 224, 178, 0.45); padding: 9px 16px;
+    border-radius: 999px; font-family: inherit; font-size: 13px; cursor: pointer;
+  }
+  .btn-jade {
+    background: linear-gradient(135deg, #499c8c, #317a6c); color: #fff;
+    border: 1px solid rgba(107, 196, 166, 0.55); padding: 8px 15px;
+    border-radius: 999px; font-family: inherit; font-size: 12.5px; cursor: pointer;
+  }
+  .btn-secondary {
+    background: rgba(255, 255, 255, 0.08); color: var(--ink);
+    border: 1px solid rgba(255, 255, 255, 0.22); padding: 8px 14px;
+    border-radius: 999px; font-family: inherit; font-size: 12.5px; cursor: pointer;
+  }
+  .qty-btn {
+    width: 26px; height: 26px; border-radius: 50%;
+    border: 1px solid rgba(240, 201, 117, 0.45); background: rgba(240, 201, 117, 0.12);
+    color: var(--gold); cursor: pointer; font-size: 14px;
+  }
+  .market-filter-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .filter-chip {
+    background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(240, 201, 117, 0.28);
+    color: var(--ink-dim); padding: 4px 11px; border-radius: 999px;
+    font-family: inherit; font-size: 12px; cursor: pointer;
+  }
+  .filter-chip.active { background: rgba(240, 201, 117, 0.24); border-color: var(--gold); color: var(--gold); font-weight: 700; }
+
+  /* 彈窗共用 */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 32;
+    background: rgba(10, 14, 24, 0.74); backdrop-filter: blur(6px);
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px; opacity: 0; visibility: hidden; transition: all 0.25s ease;
+  }
+  .modal-backdrop.open { opacity: 1; visibility: visible; }
+  .modal-box {
+    width: min(740px, 95vw); max-height: 88vh;
+    display: flex; flex-direction: column;
+    background: linear-gradient(160deg, rgba(22, 32, 54, 0.96), rgba(14, 20, 36, 0.98));
+    border: 1.5px solid var(--gold); border-radius: 18px; padding: 20px 22px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75); user-select: text;
+  }
+  .modal-header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid rgba(240, 201, 117, 0.22);
+  }
+  .modal-header h3 { margin: 0; font-size: 18.5px; color: var(--gold); letter-spacing: 0.1em; }
+  .modal-body { overflow-y: auto; flex: 1; }
+  .cart-item-row {
+    background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(240, 201, 117, 0.24);
+    border-radius: 10px; padding: 10px 14px;
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px;
+  }
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-group.full-width { grid-column: 1 / -1; }
+  .form-group label { font-size: 12.5px; color: var(--gold); }
+  .form-group input, .form-group select, .form-group textarea {
+    background: rgba(12, 18, 32, 0.85); border: 1px solid rgba(240, 201, 117, 0.35);
+    border-radius: 10px; padding: 9px 12px; color: var(--ink); font-family: inherit; font-size: 13.5px; outline: none;
+  }
+  .error-banner {
+    display: none; background: rgba(217, 93, 57, 0.22); border: 1px solid #f28b82;
+    color: #ffd5d0; padding: 10px 14px; border-radius: 10px; font-size: 13px; margin-bottom: 12px;
+  }
+  .summary-card {
+    background: rgba(107, 196, 166, 0.1); border: 1px solid var(--jade);
+    border-radius: 12px; padding: 16px 18px; line-height: 1.85; font-size: 14px;
+  }
+  .dlg-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(240, 201, 117, 0.16); flex-wrap: wrap; }
+
+  /* 集章冊網格 */
+  .stamp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .stamp-card {
+    background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(240, 201, 117, 0.22);
+    border-radius: 12px; padding: 12px; text-align: center; opacity: 0.62;
+  }
+  .stamp-card.earned { opacity: 1; border-color: var(--gold); background: rgba(240, 201, 117, 0.1); }
+  .stamp-icon { font-size: 28px; margin-bottom: 4px; }
+  .stamp-card h5 { margin: 0 0 3px; font-size: 13.5px; color: var(--gold); }
+  .stamp-card p { margin: 0; font-size: 11.5px; color: var(--ink-dim); }
+
+  /* 商品比較表格 */
+  .compare-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .compare-table th, .compare-table td {
+    border: 1px solid rgba(240, 201, 117, 0.22); padding: 9px 10px; text-align: left; vertical-align: top;
+  }
+  .compare-table th { background: rgba(240, 201, 117, 0.12); color: var(--gold); width: 90px; }
+
+  /* 手機虛擬搖桿與動作按鈕 */
+  #mobile-controls {
+    position: fixed; inset: 0; pointer-events: none; z-index: 12; display: none;
+  }
+  body.touch-ui #mobile-controls { display: block; }
+  #joystick-zone {
+    position: absolute; bottom: 82px; left: 20px; width: 110px; height: 110px;
+    border-radius: 50%; background: rgba(16, 23, 38, 0.48);
+    border: 1.5px solid rgba(240, 201, 117, 0.45); pointer-events: auto; touch-action: none;
+  }
+  #joystick-knob {
+    position: absolute; left: 50%; top: 50%; width: 44px; height: 44px;
+    margin: -22px 0 0 -22px; border-radius: 50%;
+    background: rgba(240, 201, 117, 0.78); border: 1.5px solid #fff3d1;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.4);
+  }
+  .mobile-action-btns {
+    position: absolute; bottom: 92px; right: 20px; display: flex; flex-direction: column; gap: 10px; pointer-events: auto;
+  }
+  .mob-btn {
+    width: 58px; height: 58px; border-radius: 50%;
+    background: rgba(16, 23, 38, 0.72); border: 1.5px solid var(--gold);
+    color: var(--gold); font-family: inherit; font-size: 12px; font-weight: 700;
+    backdrop-filter: blur(8px); cursor: pointer;
+  }
+
+  /* Toast 與場景浮標 */
+  #toast {
+    position: fixed; top: 82px; left: 50%; transform: translateX(-50%) translateY(-12px);
+    z-index: 45; background: rgba(18, 25, 42, 0.94); border: 1px solid var(--gold); color: var(--gold);
+    padding: 9px 22px; border-radius: 999px; font-size: 13px;
+    opacity: 0; pointer-events: none; transition: all 0.28s ease; max-width: 90vw; text-align: center;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .island-label {
+    position: fixed; z-index: 4; pointer-events: none; opacity: 0; cursor: pointer;
+    transform: translate(-50%, -100%); background: rgba(16, 23, 38, 0.86);
+    border: 1px solid rgba(240, 201, 117, 0.6); padding: 4px 12px; border-radius: 999px;
+    font-size: 12px; font-weight: 600; color: var(--ink); backdrop-filter: blur(6px); white-space: nowrap;
+  }
+  .island-label .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); margin-right: 5px; }
+  .npc-label {
+    position: fixed; z-index: 4; pointer-events: none; opacity: 0;
+    transform: translate(-50%, -100%); background: rgba(20, 29, 48, 0.92);
+    border: 1px solid var(--gold); padding: 3px 10px; border-radius: 999px;
+    font-size: 11.5px; color: var(--gold); white-space: nowrap;
+  }
+
+  @media (max-width: 768px) {
+    .key-hints { display: none; }
+    #side-drawer {
+      top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; height: 64vh;
+      transform: translateY(calc(100% + 20px));
+    }
+    #side-drawer.open { transform: translateY(0); }
+    #voice-bar { bottom: auto; top: 108px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+
+<!-- 開場遮罩 -->
+<div id="intro-overlay">
+  <div class="badge">3D 線上工藝導覽</div>
+  <h1 class="title">工藝選物店</h1>
+  <p class="subtitle">漫步於東方奇幻的雲海群島，聆聽鹿港木雕、竹南蛇窯柴燒陶與苗栗竹藤編三位人間國寶職人的真實故事、互動賞析工法，並收藏與選購手作器物。</p>
+  <button id="enter-btn">進入選物導覽</button>
+</div>
+
+<!-- 精簡 HUD -->
+<div id="hud">
+  <div class="top-bar">
+    <div class="brand-box">
+      <h2>工藝選物店</h2>
+      <p id="location-indicator">目前展區：中央島</p>
+    </div>
+
+    <div class="controls-group">
+      <button class="pill-btn" id="btn-open-stamps">🏅 集章冊 <span class="badge-count gold" id="stamp-count">0/9</span></button>
+      <button class="pill-btn" id="btn-open-favs">♥ 收藏 <span class="badge-count gold" id="fav-count">0</span></button>
+      <button class="pill-btn" id="btn-toggle-touch">📱 搖桿</button>
+      <button class="pill-btn active" id="btn-day">晨曦</button>
+      <button class="pill-btn" id="btn-dusk">暮霞</button>
+      <button class="pill-btn" id="btn-night">星河</button>
+      <button class="pill-btn cart-btn" id="btn-open-cart">🛒 購物車 <span class="badge-count" id="cart-count">0</span></button>
+    </div>
+  </div>
+
+  <div id="toast">通知</div>
+  <button id="interact-prompt">按 F 開啟導覽</button>
+
+  <!-- 職人語音導覽浮動字幕條 -->
+  <div id="voice-bar" aria-live="polite">
+    <div class="voice-top">
+      <div class="voice-title" id="voice-title">🎧 職人語音導覽</div>
+      <div class="voice-controls">
+        <button type="button" class="voice-btn" id="voice-play">播放</button>
+        <button type="button" class="voice-btn" id="voice-pause">暫停</button>
+        <button type="button" class="voice-btn" id="voice-replay">重播</button>
+        <button type="button" class="voice-btn" id="voice-close">✕</button>
+      </div>
+    </div>
+    <div class="voice-sub" id="voice-sub"></div>
+  </div>
+
+  <!-- 手機虛擬搖桿與動作鍵 -->
+  <div id="mobile-controls">
+    <div id="joystick-zone"><div id="joystick-knob"></div></div>
+    <div class="mobile-action-btns">
+      <button type="button" class="mob-btn" id="mob-interact">互動</button>
+      <button type="button" class="mob-btn" id="mob-jump">跳躍</button>
+    </div>
+  </div>
+
+  <div class="bottom-dock">
+    <div class="key-hints">
+      <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 散步 ｜ <kbd>Space</kbd> 跳躍 ｜ <kbd>F</kbd> 互動 ｜ 點擊 3D 作品或職人開啟導覽 ｜ 拖曳旋轉視角
+    </div>
+    <div class="island-nav" id="island-nav">
+      <button class="island-tab active" data-index="0">中央島</button>
+      <button class="island-tab" data-index="1">木雕島</button>
+      <button class="island-tab" data-index="2">陶藝島</button>
+      <button class="island-tab" data-index="3">編織島</button>
+      <button class="island-tab" data-index="4">市集島</button>
+      <button class="island-tab" data-index="5">驛站島</button>
+    </div>
+  </div>
+</div>
+
+<!-- 右側雜誌風介紹欄 -->
+<aside id="side-drawer" aria-label="工藝與選物導覽側欄">
+  <div class="drawer-header">
+    <div>
+      <div class="drawer-kicker" id="dr-kicker">CRAFT CURATION</div>
+      <h3 class="drawer-title" id="dr-title">展區名稱</h3>
+      <p class="drawer-subtitle" id="dr-subtitle">職人介紹</p>
+    </div>
+    <button class="drawer-close" id="dr-close">✕</button>
+  </div>
+  <div class="drawer-tabs" id="dr-tabs">
+    <button class="dtab-btn active" data-dtab="story">職人與語音</button>
+    <button class="dtab-btn" data-dtab="steps" id="dtab-btn-steps">工法與展覽</button>
+    <button class="dtab-btn" data-dtab="products" id="dtab-btn-products">選物清單</button>
+  </div>
+  <div class="drawer-body" id="dr-body">
+    <div id="dpanel-story" class="dpanel active"></div>
+    <div id="dpanel-steps" class="dpanel"></div>
+    <div id="dpanel-products" class="dpanel"></div>
+    <div id="dpanel-detail" class="dpanel"></div>
+  </div>
+</aside>
+
+<!-- 台灣工藝探索紀念冊 / 集章 Modal -->
+<div id="stamp-modal" class="modal-backdrop">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>🏅 工藝探索集章與紀念冊</h3>
+      <button class="drawer-close" id="stamp-close-x">✕</button>
+    </div>
+    <div class="modal-body" id="stamp-modal-body"></div>
+  </div>
+</div>
+
+<!-- 我的收藏與商品比較 Modal -->
+<div id="fav-modal" class="modal-backdrop">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>♥ 我的收藏與商品比較</h3>
+      <button class="drawer-close" id="fav-close-x">✕</button>
+    </div>
+    <div class="modal-body" id="fav-modal-body"></div>
+  </div>
+</div>
+
+<!-- 購物車 & 前端結帳 Modal -->
+<div id="cart-modal" class="modal-backdrop">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>工藝選物購物車</h3>
+      <button class="drawer-close" id="cart-close-x">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="cart-view-list">
+        <div id="cart-items-container"></div>
+        <div id="cart-subtotal-display" style="text-align:right;font-size:16px;color:var(--gold);font-weight:700;margin:12px 0;">總金額：NT$ 0</div>
+        <div class="dlg-actions">
+          <button class="btn-secondary" id="cart-continue">繼續瀏覽</button>
+          <button class="btn-primary" id="cart-go-checkout">填寫訂購資料</button>
+        </div>
+      </div>
+
+      <div id="cart-view-checkout" style="display:none;">
+        <div id="order-error-banner" class="error-banner"></div>
+        <form id="order-form" novalidate>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="ord-name">姓名 *</label>
+              <input type="text" id="ord-name" required placeholder="請輸入真實姓名">
+            </div>
+            <div class="form-group">
+              <label for="ord-email">Email *</label>
+              <input type="email" id="ord-email" required placeholder="example@domain.com">
+            </div>
+            <div class="form-group">
+              <label for="ord-phone">聯絡電話 *</label>
+              <input type="tel" id="ord-phone" required placeholder="09xx-xxx-xxx">
+            </div>
+            <div class="form-group">
+              <label>訂購總金額</label>
+              <input type="text" id="ord-total-readonly" readonly style="color:var(--gold);font-weight:bold;">
+            </div>
+            <div class="form-group full-width">
+              <label for="ord-items-readonly">選購明細</label>
+              <textarea id="ord-items-readonly" rows="2" readonly></textarea>
+            </div>
+            <div class="form-group full-width">
+              <label for="ord-note">備註</label>
+              <textarea id="ord-note" rows="2" placeholder="配送偏好或客製化需求"></textarea>
+            </div>
+          </div>
+          <div class="dlg-actions">
+            <button type="button" class="btn-secondary" id="checkout-back">返回購物車</button>
+            <button type="submit" class="btn-primary">確認提交訂單</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="cart-view-success" style="display:none;">
+        <div class="summary-card" id="order-success-content"></div>
+        <div class="dlg-actions">
+          <button class="btn-jade" id="order-done-close">完成並返回選物店</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 驛站島：純前端實體工藝體驗預約表單 -->
+<div id="experience-modal" class="modal-backdrop">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>實體工藝體驗預約</h3>
+      <button class="drawer-close" id="exp-close-x">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="exp-form-view">
+        <div id="exp-error-banner" class="error-banner"></div>
+        <form id="exp-form" novalidate>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="exp-name">預約人姓名 *</label>
+              <input type="text" id="exp-name" required placeholder="請輸入姓名">
+            </div>
+            <div class="form-group">
+              <label for="exp-email">聯絡 Email *</label>
+              <input type="email" id="exp-email" required placeholder="example@domain.com">
+            </div>
+            <div class="form-group">
+              <label for="exp-phone">聯絡電話 *</label>
+              <input type="tel" id="exp-phone" required placeholder="09xx-xxx-xxx">
+            </div>
+            <div class="form-group">
+              <label for="exp-craft">體驗工藝類別 *</label>
+              <select id="exp-craft" required>
+                <option value="鹿港木雕鑿花體驗">鹿港木雕鑿花體驗</option>
+                <option value="竹南蛇窯手拉坯柴燒">竹南蛇窯手拉坯柴燒</option>
+                <option value="桂竹六角編織體驗">桂竹六角編織體驗</option>
+                <option value="三藝一日深度導覽">三藝一日深度導覽</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="exp-date">期望日期 *</label>
+              <input type="date" id="exp-date" required>
+            </div>
+            <div class="form-group">
+              <label for="exp-time">預約時段 *</label>
+              <select id="exp-time" required>
+                <option value="上午場 10:00–12:00">上午場 10:00–12:00</option>
+                <option value="下午場 14:00–16:00">下午場 14:00–16:00</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="exp-people">參加人數 *</label>
+              <input type="number" id="exp-people" min="1" max="20" value="2" required>
+            </div>
+          </div>
+          <div class="dlg-actions">
+            <button type="button" class="btn-secondary" id="exp-cancel">取消</button>
+            <button type="submit" class="btn-primary">送出預約申請</button>
+          </div>
+        </form>
+      </div>
+      <div id="exp-summary-view" style="display:none;">
+        <div class="summary-card" id="exp-summary-content"></div>
+        <div class="dlg-actions">
+          <button class="btn-jade" id="exp-done">完成並返回</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+<script>
+// ==========================================
+// 1. 商品資料（對應 images/ 資料夾內 9 張實拍圖）
+// ==========================================
+const PRODUCTS = [
+  {
+    id: "wood-01", category: "木藝", name: "台灣檜木榫卯置物盤", price: 1280, icon: "🪵",
+    image: "images/wood-01.jpg", master: "施鎮洋", studio: "鹿港・施鎮洋木雕工作室",
+    material: "台灣紅檜、天然蜂蠟", craft: "全榫卯無釘接合、手工細磨",
+    story: "承襲鹿港傳統木作「頂真求是」的精神，保留紅檜自然紋理與溫潤木香，透過凹凸咬合的榫卯技藝接合，不靠一釘一鐵，適合擺放茶具或日常飾品。"
+  },
+  {
+    id: "wood-02", category: "木藝", name: "雲紋浮雕擺件", price: 2450, icon: "🗿",
+    image: "images/wood-02.jpg", master: "施鎮洋", studio: "鹿港・施鎮洋木雕工作室",
+    material: "肖楠木塊、生漆打底", craft: "傳統鑿刻、陰陽線浮雕",
+    story: "取自傳統廟宇常見的祥雲捲草意象，設計前先觀摩木料本質與紋理，再以簡化現代的線條表現，每一刀皆保留溫潤的手工鑿痕。"
+  },
+  {
+    id: "wood-03", category: "木藝", name: "傳統手工檜木屐", price: 980, icon: "🩴",
+    image: "images/wood-03.jpg", master: "施鎮洋", studio: "鹿港・施鎮洋木雕工作室",
+    material: "台灣檜木、純棉織帶", craft: "弧面削製、榫孔鑽鑿",
+    story: "順應足弓的木底弧度打磨，結合透氣棉帶，重現台灣古早生活的清爽步履與木質觸感。"
+  },
+  {
+    id: "ceramic-01", category: "陶藝", name: "柴燒落灰手捏陶杯", price: 860, icon: "🍵",
+    image: "images/ceramic-01.jpg", master: "林添福", studio: "苗栗・竹南蛇窯",
+    material: "天然陶土、松柴草木灰", craft: "手捏拉坯、竹南蛇窯高溫柴燒",
+    story: "高溫柴燒時不刻意施釉，任由松柴火焰與草木灰自然落於坯體熔融，每只陶杯皆擁有獨一無二的火痕與溫潤質樸的大地色澤。"
+  },
+  {
+    id: "ceramic-02", category: "陶藝", name: "天青釉側把茶壺組", price: 3200, icon: "🫖",
+    image: "images/ceramic-02.jpg", master: "林添福", studio: "苗栗・竹南蛇窯",
+    material: "高嶺瓷土、草木灰天青釉", craft: "手工拉坯、還原氣氛燒製",
+    story: "呈現雨過天青般的釉色與細微開片，壺嘴斷水利落，最適合靜心沖泡台灣高山茶。"
+  },
+  {
+    id: "ceramic-03", category: "陶藝", name: "窯變釉面花口陶盤", price: 1450, icon: "🍽️",
+    image: "images/ceramic-03.jpg", master: "林添福", studio: "苗栗・竹南蛇窯",
+    material: "粗顆粒陶土、鐵質窯變釉", craft: "陶板壓印、手工捏邊",
+    story: "手作花口弧度自然隨興，釉色在窯中受熱氣流速與火勢變化而流動，為餐桌增添手作溫度。"
+  },
+  {
+    id: "weave-01", category: "編織", name: "六角編桂竹收納籃", price: 1180, icon: "🧺",
+    image: "images/weave-01.jpg", master: "張憲平", studio: "苗栗・張憲平竹藤編工坊",
+    material: "高山桂竹、麻繩收邊", craft: "劈剖定寬、六角孔透氣編法",
+    story: "透過均勻細緻的竹篾經緯交織，構築出輕盈卻堅挺的幾何六角結構，兼具通風機能與光影穿透的優雅美感。"
+  },
+  {
+    id: "weave-02", category: "編織", name: "輪口編手提茶籃", price: 1960, icon: "👜",
+    image: "images/weave-02.jpg", master: "張憲平", studio: "苗栗・張憲平竹藤編工坊",
+    material: "煙燻桂竹篾、藤皮包邊、生漆髹染", craft: "輪口編技法、仿古生漆髹塗",
+    story: "融入張憲平老師獨創的生漆髹染技法，使竹藤器色澤古拙內斂並延長保存壽命，是戶外茶席與野餐的典雅伴侶。"
+  },
+  {
+    id: "weave-03", category: "編織", name: "人字紋竹編隔熱墊", price: 450, icon: "🎋",
+    image: "images/weave-03.jpg", master: "張憲平", studio: "苗栗・張憲平竹藤編工坊",
+    material: "原生桂竹、天然植物油", craft: "人字紋斜編、壓邊收尾",
+    story: "細密竹片交織出溫潤防燙質感，將「精緻不失雅趣、輕盈不失厚實」的竹藝輕鬆融入現代餐桌。"
+  }
+];
+
+// ==========================================
+// 2. 六座浮空群島資料庫
+// ==========================================
+const ISLANDS_DATA = [
+  {
+    name: "中央島",
+    kicker: "CLOUD PAVILION HUB",
+    masterName: "導覽員・阿雲",
+    masterRole: "工藝選物店迎賓大使",
+    islandType: "hub",
+    craftCategories: ["木藝", "陶藝", "編織"],
+    badgeCategory: null,
+    icon: "🏯",
+    portrait: "",
+    voiceScript: "歡迎來到工藝選物店的雲海箱庭。您可以自由在六座浮空島之間散步，拜訪施鎮洋、林添福與張憲平三位台灣工藝大師，完成集章即可解鎖台灣工藝探索紀念冊。",
+    bio: "歡迎來到【工藝選物店】的雲海箱庭。我們將台灣三大傳統工藝——鹿港木雕、竹南蛇窯柴燒陶與苗栗竹藤編，轉化為六座漂浮在雲海中的主題展區。",
+    highlights: [
+      "拜訪三位職人、閱讀工法圖解並完成三項手作體驗，集滿 9 枚徽章解鎖紀念冊",
+      "點擊展區 3D 作品或市集選物，即可賞析細節、比較商品並加入收藏或購物車",
+      "右下角或上方可開啟手機虛擬搖桿模式"
+    ],
+    steps: [],
+    pos: [0, 2, 0], radius: 15.0, height: 11.5,
+    foliageColor: 0xf7b2bd, rockColor: 0x4c5870, grassColor: 0x66996b, robeColor: 0xe36b3c
+  },
+  {
+    name: "木雕島",
+    kicker: "LUKANG WOODCARVING",
+    masterName: "施鎮洋",
+    masterRole: "重要傳統工藝「傳統木雕」保存者",
+    islandType: "craft",
+    craftCategories: ["木藝"],
+    badgeCategory: "木藝",
+    icon: "🪵",
+    portrait: "images/施鎮洋（鹿港木雕工作室／雕刻現場）.jpg",
+    detailImg: "images/榫卯接合處或手工鑿痕的特寫照.jpg",
+    detailCaption: "榫卯凹凸咬合結構與手工鑿痕特寫：不依賴鐵釘，結構穩固且便於日後修復。",
+    beforeImg: "images/原木塊與繪稿打坯照.jpg",
+    afterImg: "images/細雕完成與榫卯成品照.jpg",
+    voiceScript: "大家好，我是施鎮洋。我一九四六年出生於彰化鹿港，從小跟著父親大木作匠師學習傳統木雕。木雕最重要的不只是刀法，而是先懂木頭的紋理與文化典故，再以榫卯古法讓結構穩固傳承。",
+    bio: "1946 年生於彰化鹿港，師承父親大木作匠師施坤玉，自幼隨父出入廟宇工作場域，1979 年自立門戶，神龕、神輿、桌案與藝術創作皆能獨立承作。",
+    highlights: [
+      "1992 年獲教育部第八屆民族藝術薪傳獎",
+      "2009 年獲國家工藝成就獎（傳統木雕類首位獲獎者）",
+      "2011 年獲文化部登錄為重要傳統工藝「傳統木雕」保存者",
+      "代表作：歷時九年全榫卯古法完成之《鹿港施姓大宗祠四樓神龕》"
+    ],
+    steps: [
+      { title: "選材因材", desc: "依台灣紅檜、牛樟、肖楠等木料的天然紋理與特性，賦予最合適的題材。" },
+      { title: "繪稿打坯", desc: "先查考文化典故，再於木料上繪稿並用大鑿粗雕出立體層次。" },
+      { title: "鑿花修光", desc: "運用不同弧度的鑿刀順木紋細雕陰陽線與花鳥祥雲，保留溫潤手工刀痕。" },
+      { title: "榫卯組裝", desc: "以凸榫與凹卯精準咬合固定，不依賴鐵釘，結構穩固且便於日後修復。" }
+    ],
+    quiz: {
+      q: "傳統木雕「榫卯」結構最主要的特色是什麼？",
+      opts: ["使用大量鐵釘固定", "靠凹凸木塊精準咬合，不需鐵釘", "必須以膠水密封後才能成形"],
+      ans: 1
+    },
+    pos: [0, 3, -38], radius: 12.2, height: 9.5,
+    foliageColor: 0xe88d4f, rockColor: 0x4c5870, grassColor: 0x5c8a64, robeColor: 0xc45a28
+  },
+  {
+    name: "陶藝島",
+    kicker: "ZHUNAN SNAKE KILN",
+    masterName: "林添福",
+    masterRole: "竹南蛇窯創辦人・傳統陶藝薪傳者",
+    islandType: "craft",
+    craftCategories: ["陶藝"],
+    badgeCategory: "陶藝",
+    icon: "🏺",
+    portrait: "images/林添福（竹南蛇窯窯體／燒窯場景）.jpg",
+    portraitPos: "50% 20%",
+    detailImg: "images/柴燒自然落灰釉色、火痕或開片紋理特寫.jpg",
+    detailCaption: "柴燒陶三大特徵：迎火面自然落灰成釉、背火面形成陰陽面與火焰烙下的火痕。",
+    beforeImg: "images/濕潤拉坯生坯照.jpg",
+    afterImg: "images/柴燒出窯落灰成品照.jpg",
+    voiceScript: "歡迎來到陶藝島，我是竹南蛇窯的林添福。一九七二年我帶著師傅親手印製三千塊土磚砌成這座蛇窯。柴燒陶不刻意施釉，每一道火痕與自然落灰都是火焰與時間留下的印記。",
+    bio: "1972 年創建「竹南蛇窯」（原名恒發陶瓷廠），率領九位師傅與一頭牛，親手造模印製三千塊土磚，花費九天完成全長 25 公尺（現 20 公尺）的傳統蛇窯。",
+    highlights: [
+      "2002 年「竹南蛇窯」登錄為苗栗縣歷史建築",
+      "2016 年獲頒國家工藝成就獎，表彰一生對台灣陶瓷工藝的貢獻",
+      "蛇窯為長條無間隔圓管狀窯爐，依山坡砌築遠望如火龍而得名"
+    ],
+    steps: [
+      { title: "練土揉土", desc: "將天然陶土反覆揉練排出空氣，使坯體在千度高溫下不易龜裂。" },
+      { title: "手捏拉坯", desc: "在旋轉拉坯機上以雙手將陶土拉拔塑形，掌握杯壁厚薄與器型曲線。" },
+      { title: "修坯陰乾", desc: "待坯體微乾後修整圈足與邊緣，置於陰涼處緩慢乾燥。" },
+      { title: "蛇窯柴燒", desc: "沿投柴口逐段投入松柴，讓高溫火焰與木灰自然落於坯體形成釉色。" }
+    ],
+    quiz: {
+      q: "柴燒陶器表面溫潤多變的自然釉色，主要來自於？",
+      opts: ["化學噴漆", "高溫下松柴燃燒產生的草木灰落灰熔融", "出窯後塗上的食用油"],
+      ans: 1
+    },
+    pos: [36, 4, -12], radius: 11.8, height: 9.0,
+    foliageColor: 0x76b878, rockColor: 0x5c534e, grassColor: 0x6c915b, robeColor: 0x499c8c
+  },
+  {
+    name: "編織島",
+    kicker: "BAMBOO & RATTAN WEAVING",
+    masterName: "張憲平",
+    masterRole: "重要傳統工藝「竹籐編」保存者",
+    islandType: "craft",
+    craftCategories: ["編織"],
+    badgeCategory: "編織",
+    icon: "🎋",
+    portrait: "images/張憲平（苗栗竹藤編工坊／編織特寫）.jpg",
+    portraitPos: "50% 15%",
+    detailImg: "images/六角編、輪口編、人字紋的近拍對比照.jpg",
+    detailCaption: "傳統竹編紋路對比：包含六角孔編、輪口編、人字紋等多種經緯交織結構。",
+    beforeImg: "images/剖好的桂竹篾原料照.jpg",
+    afterImg: "images/編織並上生漆的成品照.jpg",
+    voiceScript: "大家好，我是張憲平。我耕耘竹藤編工藝超過四十年，透過改良剖篾機具讓竹條更加均勻，並結合生漆髹染技法，希望讓傳統竹編既輕盈實用，又具有長久收藏的藝術價值。",
+    bio: "出身藺草織蓆世家，耕耘竹籐編工藝超過 40 年。不僅改良劈剖竹篾機具，更獨創「竹籐編器生漆髹染技法」，讓傳統生活器皿昇華為當代藝術。",
+    highlights: [
+      "1990 年獲教育部民族藝術薪傳獎（當時最年輕得主）",
+      "2016 年獲文化部授證重要傳統工藝「竹籐編」保存者（人間國寶）",
+      "2017 年獲頒國家工藝成就獎；作品獲國立故宮博物院典藏"
+    ],
+    steps: [
+      { title: "選材剖篾", desc: "選取高山桂竹，歷經伐竹、去竹青、劈竹與剖篾，成為柔韌薄片。" },
+      { title: "定寬倒角", desc: "將每一條竹篾定寬、定厚並修除銳利邊角，確保手感細膩均勻。" },
+      { title: "起底立邊", desc: "以經緯交錯為基礎，變化出六角孔編、人字紋或輪口編。" },
+      { title: "生漆髹染", desc: "施以多道生漆髹塗保護竹纖維，形成內斂古拙色澤並延長壽命。" }
+    ],
+    quiz: {
+      q: "張憲平老師獨創哪一種技法來提升竹籐編器的色澤與保存壽命？",
+      opts: ["生漆髹染技法", "高壓電鍍技法", "塑膠淋膜技法"],
+      ans: 0
+    },
+    pos: [-36, 3, -12], radius: 11.8, height: 9.0,
+    foliageColor: 0x88c973, rockColor: 0x4e5c6e, grassColor: 0x679468, robeColor: 0x6b9e48
+  },
+  {
+    name: "市集島",
+    kicker: "CURATED MARKET",
+    masterName: "林掌櫃",
+    masterRole: "市集島總管・工藝選物陳列",
+    islandType: "market",
+    craftCategories: ["木藝", "陶藝", "編織"],
+    badgeCategory: null,
+    icon: "🏮",
+    portrait: "",
+    voiceScript: "歡迎來到市集島。這裡彙整了九件台灣傳統工藝選物，您可以點擊攤位上的作品查看故事、加入收藏並比較不同商品的材質與工法。",
+    bio: "市集島彙整了木雕、陶藝與編織共 9 件工藝選物。你可以點擊攤位上的 3D 器物，或在右側「選物清單」篩選分類、加入收藏與比較表，或直接加入購物車。",
+    highlights: [
+      "每件商品皆已嵌入真實商品實拍照片",
+      "支援「我的收藏」與「多商品並排比較」價格、材質、工法與工作室",
+      "結帳表單為純前端驗證，格式正確即可立即送出成功"
+    ],
+    steps: [],
+    pos: [22, 1, 31], radius: 12.2, height: 9.0,
+    foliageColor: 0xf2b84b, rockColor: 0x454e66, grassColor: 0x5b8266, robeColor: 0x8f569c
+  },
+  {
+    name: "驛站島",
+    kicker: "WORKSHOP RESERVATION",
+    masterName: "蘇管事",
+    masterRole: "驛站島總管・實體體驗預約",
+    islandType: "reservation",
+    craftCategories: ["木藝", "陶藝", "編織"],
+    badgeCategory: null,
+    icon: "📜",
+    portrait: "",
+    voiceScript: "歡迎來到驛站島。如果您想親自體驗木雕鑿花、竹南蛇窯手拉坯或桂竹編織，可以在這裡填寫預約單，只要資料格式正確即可直接預約成功。",
+    bio: "如果想親自感受木屑香氣、陶土旋轉的溫度與竹篾交織的節奏，歡迎在驛站島預約實體工藝體驗與工作室參訪。",
+    highlights: [
+      "提供鹿港木雕鑿花、竹南蛇窯手拉坯柴燒、桂竹六角編織體驗",
+      "本系統為純前端設計展示，填寫正確格式即可立即完成預約"
+    ],
+    steps: [],
+    pos: [-22, 2, 31], radius: 11.4, height: 8.8,
+    foliageColor: 0xd9534f, rockColor: 0x545266, grassColor: 0x628b5e, robeColor: 0x3b6e8c
+  }
+];
+
+// 集章清單 (9 枚)
+const STAMPS_DEF = [
+  { id: 'visit-1', icon: '🪵', title: '拜訪施鎮洋', desc: '造訪木雕島職人' },
+  { id: 'visit-2', icon: '🏺', title: '拜訪林添福', desc: '造訪陶藝島職人' },
+  { id: 'visit-3', icon: '🎋', title: '拜訪張憲平', desc: '造訪編織島職人' },
+  { id: 'step-1', icon: '📜', title: '木雕工法通', desc: '閱讀木雕製作流程' },
+  { id: 'step-2', icon: '🔥', title: '陶藝工法通', desc: '閱讀陶藝製作流程' },
+  { id: 'step-3', icon: '🧶', title: '竹編工法通', desc: '閱讀竹編製作流程' },
+  { id: 'game-1', icon: '⌶', title: '榫卯體驗師', desc: '完成木雕手作體驗' },
+  { id: 'game-2', icon: '🍵', title: '拉坯體驗師', desc: '完成陶藝手作體驗' },
+  { id: 'game-3', icon: '✦', title: '經緯體驗師', desc: '完成竹編手作體驗' }
+];
+
+const earnedStamps = new Set(JSON.parse(localStorage.getItem('craft_stamps') || '[]'));
+const favIds = new Set(JSON.parse(localStorage.getItem('craft_favs') || '[]'));
+let cart = JSON.parse(localStorage.getItem('craft_cart') || '[]');
+
+function saveState() {
+  localStorage.setItem('craft_stamps', JSON.stringify([...earnedStamps]));
+  localStorage.setItem('craft_favs', JSON.stringify([...favIds]));
+  localStorage.setItem('craft_cart', JSON.stringify(cart));
+  document.getElementById('stamp-count').textContent = `${earnedStamps.size}/${STAMPS_DEF.length}`;
+  document.getElementById('fav-count').textContent = favIds.size;
+  document.getElementById('cart-count').textContent = cart.reduce((s, x) => s + x.qty, 0);
+}
+function awardStamp(id, msg) {
+  if (!earnedStamps.has(id)) {
+    earnedStamps.add(id);
+    saveState();
+    showToast(`🏅 獲得徽章：${msg}` + (earnedStamps.size === STAMPS_DEF.length ? '！已解鎖「台灣工藝探索紀念冊」' : ''));
+  }
+}
+
+// ==========================================
+// 3. 初始化場景、相機、渲染器
+// ==========================================
+const container = document.getElementById('canvas-container');
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x8eb4e0, 0.0044);
+
+const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.4, 520);
+camera.position.set(0, 18, 32);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.14;
+container.appendChild(renderer.domElement);
+
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.06;
+controls.maxDistance = 150; controls.minDistance = 4.2; controls.maxPolarAngle = Math.PI * 0.49;
+
+const skyUniforms = {
+  topColor: { value: new THREE.Color(0x2d5a9e) },
+  midColor: { value: new THREE.Color(0x8bb6e8) },
+  bottomColor: { value: new THREE.Color(0xf7d7b5) },
+  sunColor: { value: new THREE.Color(0xfff1cc) },
+  sunDir: { value: new THREE.Vector3(0.5, 0.45, -0.7).normalize() }
+};
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, uniforms: skyUniforms,
+  vertexShader: `varying vec3 vWorldPosition; void main() { vec4 wp = modelMatrix * vec4(position, 1.0); vWorldPosition = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+  fragmentShader: `
+    uniform vec3 topColor; uniform vec3 midColor; uniform vec3 bottomColor; uniform vec3 sunColor; uniform vec3 sunDir;
+    varying vec3 vWorldPosition;
+    void main() {
+      vec3 dir = normalize(vWorldPosition); float h = dir.y;
+      vec3 col = mix(bottomColor, midColor, smoothstep(-0.15, 0.25, h));
+      col = mix(col, topColor, smoothstep(0.25, 0.85, h));
+      float sunAmt = max(dot(dir, sunDir), 0.0);
+      col += sunColor * pow(sunAmt, 18.0) * 0.45 + sunColor * pow(sunAmt, 160.0) * 0.9;
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `
+});
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(320, 32, 24), skyMat));
+
+const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x6e5a4f, 0.95);
+scene.add(hemiLight);
+const dirLight = new THREE.DirectionalLight(0xfff0d4, 1.48);
+dirLight.position.set(60, 82, -50); dirLight.castShadow = true;
+dirLight.shadow.mapSize.set(2048, 2048);
+dirLight.shadow.camera.near = 10; dirLight.shadow.camera.far = 250;
+const sb = 85; dirLight.shadow.camera.left = -sb; dirLight.shadow.camera.right = sb; dirLight.shadow.camera.top = sb; dirLight.shadow.camera.bottom = -sb;
+dirLight.shadow.bias = -0.0005; scene.add(dirLight);
+
+// 補光（讓陰影面呈現溫潤藍紫或暖橘反光，不會死黑）
+const rimLight = new THREE.DirectionalLight(0x9ec5ff, 0.35);
+rimLight.position.set(-45, 28, 55); scene.add(rimLight);
+
+function pseudoNoise(x, z) { return Math.sin(x*0.28)*Math.cos(z*0.28)*0.5 + Math.sin(x*0.65+z*0.45)*0.3 + Math.cos(x*1.3-z*1.1)*0.2; }
+function getIslandLocalSurfaceY(lx, lz, radius, isHub) {
+  const dist = Math.hypot(lx, lz), norm = Math.min(dist / radius, 1.0);
+  if (isHub && dist < radius * 0.68) return 0.9;
+  return (1 - Math.pow(norm, 1.8)) * (isHub ? 1.4 : 1.5) + pseudoNoise(lx * 0.45, lz * 0.45) * 0.32 * (1 - norm * 0.6);
+}
+
+// ==========================================
+// 4. 細緻化 3D 物件建構器
+// ==========================================
+const animatedProps = [], clickableObjects = [], lanternGlowMats = [], smokeParticles = [];
+
+// 發光燈籠小元件
+function createHangingLantern(x, y, z, color = 0xd9483b, scale = 1) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(scale);
+  const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.28, 6), new THREE.MeshStandardMaterial({ color: 0x3b2a22 }));
+  rope.position.y = 0.14;
+  const glowMat = new THREE.MeshStandardMaterial({ color: 0xffd28a, emissive: color, emissiveIntensity: 0.7, roughness: 0.35 });
+  lanternGlowMats.push(glowMat);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), glowMat);
+  body.scale.set(1, 1.18, 1); body.position.y = -0.14;
+  const capMat = new THREE.MeshStandardMaterial({ color: 0xf0c975, metalness: 0.6, roughness: 0.35 });
+  const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.06, 8), capMat); topCap.position.y = 0.08;
+  const botCap = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.1, 0.06, 8), capMat); botCap.position.y = -0.37;
+  const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.05, 0.22, 6), new THREE.MeshStandardMaterial({ color: 0xc23627 })); tassel.position.y = -0.49;
+  g.add(rope, body, topCap, botCap, tassel);
+  return g;
+}
+
+// 石燈籠（地景小物）
+function createStoneLantern(x, y, z, scale = 1) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(scale);
+  const st = new THREE.MeshStandardMaterial({ color: 0x8d95a3, roughness: 0.9, flatShading: true });
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.22, 6), st); base.position.y = 0.11; base.castShadow = true;
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.75, 6), st); post.position.y = 0.58; post.castShadow = true;
+  const shelf = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.22, 0.14, 6), st); shelf.position.y = 0.98;
+  const glowMat = new THREE.MeshStandardMaterial({ color: 0xfff0c2, emissive: 0xffa64d, emissiveIntensity: 0.65 });
+  lanternGlowMats.push(glowMat);
+  const core = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.28, 0.26), glowMat); core.position.y = 1.18;
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(0.54, 0.34, 6), st); roof.position.y = 1.48; roof.castShadow = true;
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), st); knob.position.y = 1.7;
+  g.add(base, post, shelf, core, roof, knob);
+  return g;
+}
+
+// 細緻化主角（Q 版三頭身＋雙手擺動＋小燈籠＋髮飾＋腮紅）
+function createPlayerCharacter() {
+  const g = new THREE.Group();
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xffe4d1, roughness: 0.55 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: 0x1e1c26, roughness: 0.72 });
+  const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xd9483b, roughness: 0.48, side: THREE.DoubleSide });
+  const sashMat = new THREE.MeshStandardMaterial({ color: 0xe36b3c, roughness: 0.55 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xf5cb6c, metalness: 0.65, roughness: 0.3 });
+
+  // 層次裙擺與內裙
+  const innerSkirt = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.39, 0.74, 14), new THREE.MeshStandardMaterial({ color: 0xfaf3e6, roughness: 0.75 }));
+  innerSkirt.position.y = 0.42;
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.47, 0.72, 16), new THREE.MeshStandardMaterial({ color: 0x4ca892, roughness: 0.65, side: THREE.DoubleSide }));
+  skirt.position.y = 0.52; skirt.castShadow = true;
+  const hem = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.025, 8, 20), goldMat); hem.rotation.x = Math.PI/2; hem.position.y = 0.17;
+
+  // 上衣與腰帶結飾
+  const bodice = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.23, 0.36, 12), new THREE.MeshStandardMaterial({ color: 0xfaf3e6, roughness: 0.68 }));
+  bodice.position.y = 1.0; bodice.castShadow = true;
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.032, 8, 12), sashMat); collar.rotation.x = Math.PI/2 + 0.22; collar.position.set(0, 1.13, 0.02);
+  const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.235, 0.11, 12), sashMat); waist.position.y = 0.85;
+  const bow = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.11, 0.08), ribbonMat); bow.position.set(0, 0.85, 0.23);
+
+  // 雙腿與繡花鞋
+  const shoeMat = new THREE.MeshStandardMaterial({ color: 0xb8382c, roughness: 0.6 });
+  const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.1, 0.23), shoeMat); leftLeg.position.set(-0.13, 0.05, 0.02);
+  const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.1, 0.23), shoeMat); rightLeg.position.set(0.13, 0.05, 0.02);
+
+  // 雙臂（可前後擺動，右手提著一盞小小紙燈籠）
+  const leftArmPivot = new THREE.Group(); leftArmPivot.position.set(-0.26, 1.1, 0);
+  const lSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.11, 0.32, 8), new THREE.MeshStandardMaterial({ color: 0x5ab8a0, roughness: 0.68 }));
+  lSleeve.position.y = -0.14; lSleeve.rotation.z = -0.2;
+  const lHand = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), skinMat); lHand.position.set(-0.04, -0.3, 0);
+  leftArmPivot.add(lSleeve, lHand);
+
+  const rightArmPivot = new THREE.Group(); rightArmPivot.position.set(0.26, 1.1, 0);
+  const rSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.11, 0.32, 8), new THREE.MeshStandardMaterial({ color: 0x5ab8a0, roughness: 0.68 }));
+  rSleeve.position.y = -0.14; rSleeve.rotation.z = 0.2;
+  const rHand = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), skinMat); rHand.position.set(0.04, -0.3, 0);
+  const miniLantern = createHangingLantern(0.08, -0.36, 0.14, 0xff9b42, 0.42);
+  rightArmPivot.add(rSleeve, rHand, miniLantern);
+
+  // 頭部、瀏海、雙髮髻、腮紅與飄帶
+  const hg = new THREE.Group(); hg.position.y = 1.48;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 18), skinMat); head.castShadow = true;
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.38, 20, 14, 0, Math.PI*2, 0, Math.PI*0.56), hairMat); hair.rotation.x = -0.22;
+  const bangs = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.12, 12, 1, false, -0.9, 1.8), hairMat); bangs.position.set(0, 0.16, 0.04); bangs.rotation.x = 0.25;
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x26222e });
+  const eL = new THREE.Mesh(new THREE.SphereGeometry(0.044, 8, 8), eyeMat); eL.position.set(-0.12, -0.02, 0.33);
+  const eR = new THREE.Mesh(new THREE.SphereGeometry(0.044, 8, 8), eyeMat); eR.position.set(0.12, -0.02, 0.33);
+  const hlMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const hlL = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 6), hlMat); hlL.position.set(-0.108, -0.004, 0.366);
+  const hlR = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 6), hlMat); hlR.position.set(0.132, -0.004, 0.366);
+  const blushMat = new THREE.MeshBasicMaterial({ color: 0xff9b9b, transparent: true, opacity: 0.65 });
+  const blL = new THREE.Mesh(new THREE.CircleGeometry(0.055, 10), blushMat); blL.position.set(-0.2, -0.09, 0.31); blL.rotation.y = -0.45;
+  const blR = new THREE.Mesh(new THREE.CircleGeometry(0.055, 10), blushMat); blR.position.set(0.2, -0.09, 0.31); blR.rotation.y = 0.45;
+
+  const bL = new THREE.Mesh(new THREE.SphereGeometry(0.155, 12, 12), hairMat); bL.position.set(-0.32, 0.3, -0.02);
+  const bR = new THREE.Mesh(new THREE.SphereGeometry(0.155, 12, 12), hairMat); bR.position.set(0.32, 0.3, -0.02);
+  const pinL = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), goldMat); pinL.position.set(-0.27, 0.38, 0.08);
+  const pinR = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), goldMat); pinR.position.set(0.27, 0.38, 0.08);
+  const rL = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.56, 0.015), ribbonMat); rL.position.set(-0.38, 0.0, -0.1);
+  const rR = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.56, 0.015), ribbonMat); rR.position.set(0.38, 0.0, -0.1);
+  hg.add(head, hair, bangs, eL, eR, hlL, hlR, blL, blR, bL, bR, pinL, pinR, rL, rR);
+
+  const bodyGroup = new THREE.Group();
+  bodyGroup.add(leftLeg, rightLeg, innerSkirt, skirt, hem, bodice, collar, waist, bow, leftArmPivot, rightArmPivot, hg);
+  g.add(bodyGroup);
+  return { group: g, bodyGroup, leftLeg, rightLeg, leftArmPivot, rightArmPivot, rL, rR };
+}
+
+// 細緻化職人 NPC（長袍＋腰帶＋寬袖＋鬍鬚/髮飾＋專屬工藝道具）
+function createMasterNPC(x, y, z, robeColor, islandIdx) {
+  const g = new THREE.Group(); g.position.set(x, y, z);
+  const robeMat = new THREE.MeshStandardMaterial({ color: robeColor, roughness: 0.52, emissive: robeColor, emissiveIntensity: 0.1 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf7dfc8, roughness: 0.55 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xf0c975, metalness: 0.65, roughness: 0.32 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x262129, roughness: 0.8 });
+
+  const inner = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.48, 0.72, 12), robeMat); base.position.y = 0.36; base.castShadow = true;
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.34, 0.58, 12), robeMat); torso.position.y = 0.96; torso.castShadow = true;
+  const sash = new THREE.Mesh(new THREE.CylinderGeometry(0.345, 0.355, 0.12, 12), goldMat); sash.position.y = 0.72;
+  const sleeveL = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 0.44, 8), robeMat); sleeveL.position.set(-0.36, 0.98, 0.08); sleeveL.rotation.z = -0.35; sleeveL.rotation.x = 0.35;
+  const sleeveR = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 0.44, 8), robeMat); sleeveR.position.set(0.36, 0.98, 0.08); sleeveR.rotation.z = 0.35; sleeveR.rotation.x = 0.35;
+  const handL = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), skinMat); handL.position.set(-0.44, 0.78, 0.22);
+  const handR = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), skinMat); handR.position.set(0.44, 0.78, 0.22);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.31, 16, 16), skinMat); head.position.y = 1.52; head.castShadow = true;
+  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.325, 16, 12, 0, Math.PI*2, 0, Math.PI*0.52), islandIdx >= 1 && islandIdx <= 3 ? new THREE.MeshStandardMaterial({ color: 0x5c5c63 }) : darkMat);
+  hairCap.position.y = 1.53; hairCap.rotation.x = -0.2;
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x221d24 });
+  const eL = new THREE.Mesh(new THREE.SphereGeometry(0.032, 6, 6), eyeMat); eL.position.set(-0.1, 1.5, 0.28);
+  const eR = new THREE.Mesh(new THREE.SphereGeometry(0.032, 6, 6), eyeMat); eR.position.set(0.1, 1.5, 0.28);
+
+  // 三位國寶職人加上專屬的斗笠或長者鬍鬚
+  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.56, 0.26, 10), new THREE.MeshStandardMaterial({ color: islandIdx===3 ? 0xc9a659 : 0xf2cb72, roughness: 0.55 }));
+  hat.position.y = 1.84; hat.castShadow = true;
+  inner.add(base, torso, sash, sleeveL, sleeveR, handL, handR, head, hairCap, eL, eR, hat);
+
+  if (islandIdx >= 1 && islandIdx <= 3) {
+    const beard = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.24, 8), new THREE.MeshStandardMaterial({ color: 0xd9d9e0 }));
+    beard.rotation.x = Math.PI; beard.position.set(0, 1.24, 0.26); inner.add(beard);
+  }
+  // 職人身旁的工藝小道具
+  if (islandIdx === 1) {
+    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.5, 8), new THREE.MeshStandardMaterial({ color: 0x8a5430 }));
+    log.position.set(0.75, 0.25, 0.25); log.castShadow = true; g.add(log);
+  } else if (islandIdx === 2) {
+    const vase = new THREE.Mesh(new THREE.LatheGeometry([new THREE.Vector2(0.01,0), new THREE.Vector2(0.2,0.04), new THREE.Vector2(0.32,0.38), new THREE.Vector2(0.16,0.68), new THREE.Vector2(0.22,0.76)], 14), new THREE.MeshStandardMaterial({ color: 0x9c6e54, roughness: 0.55 }));
+    vase.position.set(0.78, 0, 0.25); vase.castShadow = true; g.add(vase);
+  } else if (islandIdx === 3) {
+    const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.2, 0.42, 10), new THREE.MeshStandardMaterial({ color: 0xc9a659, roughness: 0.78 }));
+    basket.position.set(0.76, 0.21, 0.25); basket.castShadow = true; g.add(basket);
+  }
+
+  const marker = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), new THREE.MeshBasicMaterial({ color: 0xf0c975 })); marker.position.y = 2.48;
+  [base, torso, head, hat].forEach(m => { m.userData = { type: 'npc', islandIdx }; clickableObjects.push(m); });
+  g.add(inner, marker);
+  return { group: g, inner, marker };
+}
+
+function createStylizedTree(x, y, z, scale = 1, leafColor = 0xe88d4f) {
+  const g = new THREE.Group(); g.position.set(x, y, z);
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x593d2b, roughness: 0.9 });
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.13*scale, 0.26*scale, 1.65*scale, 8), trunkMat);
+  trunk.position.y = 0.82*scale; trunk.castShadow = true; g.add(trunk);
+  const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.06*scale, 0.1*scale, 0.85*scale, 6), trunkMat);
+  branch.position.set(0.28*scale, 1.35*scale, 0.1*scale); branch.rotation.z = -0.65; g.add(branch);
+
+  const baseCol = new THREE.Color(leafColor);
+  const lighterCol = baseCol.clone().offsetHSL(0.02, 0.05, 0.08);
+  [{ p: [0,2.15,0], r: 1.15, c: baseCol }, { p: [0.68,1.82,0.28], r: 0.82, c: lighterCol }, { p: [-0.62,1.88,-0.22], r: 0.86, c: baseCol }, { p: [0.1,2.65,-0.25], r: 0.72, c: lighterCol }].forEach(c => {
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(c.r*scale, 1), new THREE.MeshStandardMaterial({ color: c.c, roughness: 0.78, flatShading: true }));
+    m.position.set(c.p[0]*scale, c.p[1]*scale, c.p[2]*scale); m.castShadow = true; g.add(m);
+  });
+  return g;
+}
+
+function createBamboo(x, y, z, h = 5.5) {
+  const g = new THREE.Group(); g.position.set(x, y, z);
+  const stalkMat = new THREE.MeshStandardMaterial({ color: 0x4d8b46, roughness: 0.58 });
+  const nodeMat = new THREE.MeshStandardMaterial({ color: 0x3a6e34, roughness: 0.7 });
+  const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.125, h, 7), stalkMat); stalk.position.y = h/2; stalk.castShadow = true; g.add(stalk);
+  for (let nh = 1.0; nh < h; nh += 1.15) {
+    const node = new THREE.Mesh(new THREE.TorusGeometry(0.115 - (nh/h)*0.025, 0.02, 6, 10), nodeMat);
+    node.rotation.x = Math.PI/2; node.position.y = nh; g.add(node);
+  }
+  for (let i = 0; i < 4; i++) {
+    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.68, 1.15, 5), new THREE.MeshStandardMaterial({ color: i%2===0?0x76c263:0x5ea850, flatShading: true }));
+    leaf.position.set((i-1.5)*0.26, h*(0.68+i*0.09), (i%2)*0.28); leaf.rotation.z = (i-1.5)*0.18; g.add(leaf);
+  }
+  return g;
+}
+
+// 細緻化工坊小屋（石砌地基＋木樑＋瓦片層次＋窗格＋暖燈）
+function createCottage(x, y, z, wallColor, roofColor, scale = 1, carvedWindow = false) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(scale);
+  const stoneBase = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.28, 2.4), new THREE.MeshStandardMaterial({ color: 0x858c99, roughness: 0.9 }));
+  stoneBase.position.y = 0.14; stoneBase.receiveShadow = true;
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.78, 2.2), new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.82 }));
+  wall.position.y = 1.12; wall.castShadow = true; wall.receiveShadow = true;
+
+  // 四角木柱與屋簷橫樑
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x4f3222, roughness: 0.78 });
+  [[-1.38,-1.08],[1.38,-1.08],[-1.38,1.08],[1.38,1.08]].forEach(([px,pz]) => {
+    const col = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.82, 0.16), woodMat); col.position.set(px, 1.12, pz); g.add(col);
+  });
+  const eave = new THREE.Mesh(new THREE.BoxGeometry(3.25, 0.14, 2.65), woodMat); eave.position.y = 2.02;
+
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(2.62, 1.42, 4), new THREE.MeshStandardMaterial({ color: roofColor, roughness: 0.58, flatShading: true }));
+  roof.rotation.y = Math.PI/4; roof.position.y = 2.68; roof.castShadow = true;
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.16, 0.2), new THREE.MeshStandardMaterial({ color: 0xf0c975, metalness: 0.45 })); ridge.position.y = 3.35;
+
+  const door = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.22, 0.08), new THREE.MeshStandardMaterial({ color: 0x733f26 })); door.position.set(0, 0.86, 1.12);
+  const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.84, 1.32, 0.05), woodMat); doorFrame.position.set(0, 0.88, 1.1);
+  const porchLantern = createHangingLantern(0.55, 1.8, 1.26, 0xff8c42, 0.52);
+
+  g.add(stoneBase, wall, eave, roof, ridge, doorFrame, door, porchLantern);
+  if (carvedWindow) {
+    const wm = new THREE.MeshStandardMaterial({ color: 0xf5cb6c, emissive: 0x996318, emissiveIntensity: 0.5 });
+    lanternGlowMats.push(wm);
+    const w1 = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.56, 0.08), wm); w1.position.set(-0.88, 1.25, 1.12);
+    const w2 = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.56, 0.08), wm); w2.position.set(0.88, 1.25, 1.12);
+    const bar1 = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.06, 0.1), woodMat); bar1.position.set(-0.88, 1.25, 1.13);
+    const bar2 = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.06, 0.1), woodMat); bar2.position.set(0.88, 1.25, 1.13);
+    g.add(w1, w2, bar1, bar2);
+  }
+  return g;
+}
+
+// 細緻化東方涼亭（多層台階＋柱礎＋欄杆＋飛簷燈籠＋金頂寶珠）
+function createOrientalPavilion({ scale=1, tiers=2, pillarColor=0xb83b2b, roofColor=0x263248, hasScreen=false }={}) {
+  const g = new THREE.Group(); g.scale.setScalar(scale);
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x9aa3b2, roughness: 0.85 });
+  const pillarMat = new THREE.MeshStandardMaterial({ color: pillarColor, roughness: 0.52 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: roofColor, roughness: 0.42, flatShading: true });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xf0c975, metalness: 0.72, roughness: 0.28 });
+
+  const b1 = new THREE.Mesh(new THREE.CylinderGeometry(2.75, 3.0, 0.36, 8), stoneMat); b1.position.y = 0.18; b1.receiveShadow = true;
+  const b2 = new THREE.Mesh(new THREE.CylinderGeometry(2.28, 2.45, 0.32, 8), stoneMat); b2.position.y = 0.52; b2.receiveShadow = true;
+  g.add(b1, b2);
+  let cy = 0.68;
+  for (let t = 0; t < tiers; t++) {
+    const ts = 1 - t*0.24, h = 1.92*ts, r = 1.78*ts;
+    for (let p = 0; p < 6; p++) {
+      const ang = (p/6)*Math.PI*2;
+      const px = Math.cos(ang)*r, pz = Math.sin(ang)*r;
+      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.16*ts, 0.19*ts, 0.16*ts, 8), stoneMat);
+      plinth.position.set(px, cy + 0.08*ts, pz);
+      const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.11*ts, 0.12*ts, h, 8), pillarMat);
+      pil.position.set(px, cy+h/2, pz); pil.castShadow = true;
+      g.add(plinth, pil);
+
+      // 屋簷下垂掛紅燈籠（底層）
+      if (t === 0 && p % 2 === 0) {
+        const lan = createHangingLantern(Math.cos(ang)*(r*1.28), cy+h-0.08, Math.sin(ang)*(r*1.28), 0xd9483b, 0.62);
+        g.add(lan);
+      }
+      // 飛簷翹角
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.11*ts, 0.45*ts, 4), goldMat);
+      tip.position.set(Math.cos(ang)*(r*1.48), cy+h+0.12*ts, Math.sin(ang)*(r*1.48));
+      tip.rotation.z = -Math.cos(ang)*0.95; tip.rotation.x = Math.sin(ang)*0.95;
+      g.add(tip);
+    }
+    const core = new THREE.Mesh(
+      new THREE.CylinderGeometry(r*0.72, r*0.72, h*0.88, 6),
+      hasScreen && t===0 ? new THREE.MeshStandardMaterial({ color: 0xffe09e, emissive: 0xd49635, emissiveIntensity: 0.45 }) : new THREE.MeshStandardMaterial({ color: 0x3b2a26, roughness: 0.78 })
+    );
+    core.position.y = cy+h/2; g.add(core);
+    const eaveRing = new THREE.Mesh(new THREE.TorusGeometry(r*1.08, 0.06*ts, 6, 12), pillarMat);
+    eaveRing.rotation.x = Math.PI/2; eaveRing.position.y = cy+h; g.add(eaveRing);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(r*1.58, 1.18*ts, 6), roofMat);
+    roof.position.y = cy+h+0.52*ts; roof.castShadow = true; g.add(roof);
+    cy = cy+h+0.78*ts;
+  }
+  const finBase = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 0.22, 8), goldMat); finBase.position.y = cy+0.16;
+  const fin = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), goldMat); fin.position.y = cy+0.42;
+  const spire = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.36, 6), goldMat); spire.position.y = cy+0.72;
+  g.add(finBase, fin, spire);
+  return g;
+}
+
+// 細緻化迎賓牌樓（石鼓底座＋雙層飛簷＋對稱燈籠）
+function createWelcomeGate(x, y, z) {
+  const g = new THREE.Group(); g.position.set(x, y, z);
+  const red = new THREE.MeshStandardMaterial({ color: 0xc23627, roughness: 0.5 });
+  const stone = new THREE.MeshStandardMaterial({ color: 0x8f98a6, roughness: 0.85 });
+  const gold = new THREE.MeshStandardMaterial({ color: 0xf5cb6c, metalness: 0.72, roughness: 0.3 });
+  [-2.5, 2.5].forEach(px => {
+    const drum = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.55, 0.92), stone); drum.position.set(px, 0.27, 0); drum.castShadow = true;
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 4.6, 10), red); p.position.set(px, 2.3, 0); p.castShadow = true;
+    const lan = createHangingLantern(px*0.76, 3.55, 0.42, 0xff5a36, 0.95);
+    g.add(drum, p, lan);
+  });
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.45, 0.45), red); beam.position.y = 4.1;
+  const topBeam = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.26, 0.35), gold); topBeam.position.y = 4.48;
+  const plaque = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.82, 0.2), gold); plaque.position.set(0, 4.1, 0.25);
+  const innerPlaque = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.58, 0.22), new THREE.MeshStandardMaterial({ color: 0x1d2433 })); innerPlaque.position.set(0, 4.1, 0.26);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.62, 1.9), new THREE.MeshStandardMaterial({ color: 0x263248, flatShading: true })); roof.position.y = 4.88; roof.castShadow = true;
+  const roofTop = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.48, 1.35), new THREE.MeshStandardMaterial({ color: 0x1e283a, flatShading: true })); roofTop.position.y = 5.38; roofTop.castShadow = true;
+  g.add(beam, topBeam, plaque, innerPlaque, roof, roofTop);
+  return g;
+}
+
+function createMiniSixIslandModel(x, y, z) {
+  const g = new THREE.Group(); g.position.set(x, y, z);
+  const table = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.38, 0.88, 14), new THREE.MeshStandardMaterial({ color: 0x6f7785, roughness: 0.8 })); table.position.y = 0.44; table.receiveShadow = true;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(2.18, 0.08, 8, 24), new THREE.MeshStandardMaterial({ color: 0xf0c975, metalness: 0.6, roughness: 0.35 }));
+  rim.rotation.x = Math.PI/2; rim.position.y = 0.88;
+  const pivot = new THREE.Group(); pivot.position.y = 1.28;
+  ISLANDS_DATA.forEach((isl, i) => {
+    const dot = new THREE.Mesh(new THREE.CylinderGeometry(i===0?0.34:0.25, 0.12, 0.24, 8), new THREE.MeshStandardMaterial({ color: isl.foliageColor, emissive: isl.foliageColor, emissiveIntensity: 0.3 }));
+    dot.position.set(isl.pos[0]*0.04, 0, isl.pos[2]*0.04);
+    dot.userData = { type: 'map-island', islandIdx: i }; clickableObjects.push(dot); pivot.add(dot);
+  });
+  g.add(table, rim, pivot); animatedProps.push({ type: 'spin', mesh: pivot }); return g;
+}
+
+// 細緻化市集攤位（陳列紅布＋布棚垂簾＋雙燈籠）
+function createMarketStall(x, y, z, color, category, productsList) {
+  const g = new THREE.Group(); g.position.set(x, y, z);
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x7a4b2b, roughness: 0.8 });
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.9, 1.45), woodMat); counter.position.y = 0.45; counter.castShadow = true;
+  const cloth = new THREE.Mesh(new THREE.BoxGeometry(4.58, 0.08, 1.52), new THREE.MeshStandardMaterial({ color: 0xede3cf, roughness: 0.9 })); cloth.position.y = 0.91;
+  const awning = new THREE.Mesh(new THREE.BoxGeometry(4.95, 0.28, 2.35), new THREE.MeshStandardMaterial({ color, flatShading: true })); awning.position.set(0, 2.7, 0); awning.rotation.x = 0.18; awning.castShadow = true;
+  const valance = new THREE.Mesh(new THREE.BoxGeometry(4.95, 0.28, 0.08), new THREE.MeshStandardMaterial({ color: 0xf0c975 })); valance.position.set(0, 2.42, 1.12);
+  [-2.0, 2.0].forEach(px => {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 2.75, 6), woodMat); p.position.set(px, 1.38, -0.5);
+    const lan = createHangingLantern(px*0.92, 2.38, 1.05, color, 0.5);
+    g.add(p, lan);
+  });
+  g.add(counter, cloth, awning, valance);
+  productsList.forEach((prod, i) => {
+    const px = (i - 1) * 1.28;
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.16, 8), new THREE.MeshStandardMaterial({ color: 0xf5cb6c, metalness: 0.55 })); ped.position.set(px, 1.02, 0.15);
+    const mesh = new THREE.Mesh(
+      category === '陶藝' ? new THREE.LatheGeometry([new THREE.Vector2(0.01,0), new THREE.Vector2(0.14,0.02), new THREE.Vector2(0.22,0.28), new THREE.Vector2(0.19,0.46)], 16) :
+      category === '編織' ? new THREE.DodecahedronGeometry(0.25, 0) : new THREE.BoxGeometry(0.42, 0.14, 0.32),
+      new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.2, roughness: 0.36 })
+    );
+    mesh.position.set(px, 1.36, 0.15); mesh.userData = { type: 'product', productId: prod.id };
+    clickableObjects.push(mesh); animatedProps.push({ type: 'bob', mesh, baseY: 1.36, phase: i * 1.4 });
+    g.add(ped, mesh);
+  });
+  return g;
+}
+
+function createLubanLock(x, y, z, scale = 1, islandIdx = 1) {
+  const g = new THREE.Group(); g.position.set(x, y, z);
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xf5cb6c, metalness: 0.78, roughness: 0.22 });
+  const jadeMat = new THREE.MeshStandardMaterial({ color: 0x5ec9a7, metalness: 0.35, roughness: 0.28 });
+  const L = 2.8*scale, T = 0.36*scale;
+  [[L,T,T,0,T*0.6,0,goldMat],[L,T,T,0,-T*0.6,0,goldMat],[T,L,T,T*0.6,0,0,jadeMat],[T,L,T,-T*0.6,0,0,jadeMat],[T,T,L,0,0,T*0.6,goldMat],[T,T,L,0,0,-T*0.6,goldMat]].forEach(a => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(a[0], a[1], a[2]), a[6]); m.position.set(a[3], a[4], a[5]); m.castShadow = true;
+    m.userData = { type: 'exhibit', islandIdx }; clickableObjects.push(m); g.add(m);
+  });
+  animatedProps.push({ type: 'luban', mesh: g, baseY: y }); return g;
+}
+
+// 細緻化蛇窯（窯火脈動＋煙囪飄煙粒子）
+function createDragonKiln(x, y, z, islandIdx = 2) {
+  const g = new THREE.Group(); g.position.set(x, y, z);
+  const brickMat = new THREE.MeshStandardMaterial({ color: 0x7a4b3a, roughness: 0.9, flatShading: true });
+  for (let i = 0; i < 4; i++) {
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 1.05, 1.35, 9, 1, false, 0, Math.PI), brickMat);
+    c.rotation.z = Math.PI/2; c.rotation.y = Math.PI/2; c.position.set(0, i*0.45+0.42, -i*1.18); c.castShadow = true;
+    c.userData = { type: 'exhibit', islandIdx }; clickableObjects.push(c); g.add(c);
+  }
+  const fireMat = new THREE.MeshBasicMaterial({ color: 0xff7b29 });
+  const fire = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), fireMat); fire.position.set(0, 0.36, 0.58);
+  const fireGlow = new THREE.PointLight(0xff7722, 1.1, 8); fireGlow.position.set(0, 0.6, 0.85);
+  const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.44, 3.4, 8), brickMat); ch.position.set(0, 2.55, -3.9); ch.castShadow = true;
+  g.add(fire, fireGlow, ch);
+
+  // 窯口煙囪白煙
+  const smokeMat = new THREE.MeshBasicMaterial({ color: 0xe8e4dc, transparent: true, opacity: 0.45 });
+  for (let s = 0; s < 5; s++) {
+    const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28 + s*0.06, 0), smokeMat.clone());
+    puff.position.set(0, 4.35 + s*0.55, -3.9);
+    g.add(puff);
+    smokeParticles.push({ mesh: puff, baseY: 4.35, offset: s * 0.2 });
+  }
+  return g;
+}
+
+// ==========================================
+// 5. 建構六座浮空群島、地景小物與拱橋
+// ==========================================
+const islandGroups = [], labelElements = [], npcLabelElements = [], interactables = [], bridges = [];
+
+ISLANDS_DATA.forEach((data, idx) => {
+  const isHub = idx === 0;
+  const islGroup = new THREE.Group(); islGroup.position.set(...data.pos); scene.add(islGroup);
+
+  // 浮空島底部主岩錐與次級懸浮碎石
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(data.radius*0.97, data.height, 14, 4), new THREE.MeshStandardMaterial({ color: data.rockColor, roughness: 0.92, flatShading: true }));
+  cone.rotation.x = Math.PI; cone.position.y = -data.height/2; cone.castShadow = true; cone.receiveShadow = true; islGroup.add(cone);
+
+  for (let sr = 0; sr < 5; sr++) {
+    const ang = (sr/5)*Math.PI*2 + idx*0.9;
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8 + (sr%2)*0.55, 0), new THREE.MeshStandardMaterial({ color: data.rockColor, roughness: 0.95, flatShading: true }));
+    rock.position.set(Math.cos(ang)*(data.radius*0.62), -data.height*0.36 - (sr%3)*1.1, Math.sin(ang)*(data.radius*0.62));
+    islGroup.add(rock);
+  }
+
+  const discGeo = new THREE.CircleGeometry(data.radius, 34); discGeo.rotateX(-Math.PI/2);
+  const dPos = discGeo.attributes.position;
+  for (let i = 0; i < dPos.count; i++) dPos.setY(i, getIslandLocalSurfaceY(dPos.getX(i), dPos.getZ(i), data.radius, isHub));
+  discGeo.computeVertexNormals();
+  const grass = new THREE.Mesh(discGeo, new THREE.MeshStandardMaterial({ color: data.grassColor, roughness: 0.86, flatShading: true }));
+  grass.position.y = 0.05; grass.receiveShadow = true; islGroup.add(grass);
+
+  // 草地外圈鑲嵌小花叢與石燈籠
+  for (let f = 0; f < 10; f++) {
+    const a = (f/10)*Math.PI*2 + idx*0.4, d = data.radius*(0.58 + (f%2)*0.22);
+    const fx = Math.cos(a)*d, fz = Math.sin(a)*d;
+    const fy = getIslandLocalSurfaceY(fx, fz, data.radius, isHub);
+    if (f % 3 === 0) {
+      islGroup.add(createStoneLantern(fx, fy, fz, 0.72));
+    } else {
+      const tuft = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 0), new THREE.MeshStandardMaterial({ color: f%2===0 ? 0xf7b2bd : 0xf7e38c, flatShading: true }));
+      tuft.position.set(fx, fy+0.12, fz); islGroup.add(tuft);
+    }
+  }
+
+  if (idx === 0) {
+    const plaza = new THREE.Mesh(new THREE.CylinderGeometry(8.9, 9.4, 0.25, 20), new THREE.MeshStandardMaterial({ color: 0xc2b9a7, roughness: 0.85 })); plaza.position.y = 0.9; plaza.receiveShadow = true; islGroup.add(plaza);
+    islGroup.add(createWelcomeGate(0, 0.95, 7.2));
+    const mh = createOrientalPavilion({ scale: 1.25, tiers: 2, pillarColor: 0xc43c2b, roofColor: 0x222d44 }); mh.position.set(0, 0.95, -5.2); islGroup.add(mh);
+    islGroup.add(createMiniSixIslandModel(0, 0.95, 1.5));
+  } else if (idx === 1) {
+    const h = createOrientalPavilion({ scale: 1.15, tiers: 2, pillarColor: 0xc43c2b, roofColor: 0x222d44 }); h.position.set(0, getIslandLocalSurfaceY(0, -2.5, data.radius, false), -2.5); islGroup.add(h);
+    islGroup.add(createCottage(-5.2, 0.5, -1.5, 0xd4b28a, 0x3b2a22, 0.95, true));
+    islGroup.add(createCottage(5.2, 0.5, -1.2, 0xcfa97e, 0x453026, 0.85, true));
+    islGroup.add(createLubanLock(0, getIslandLocalSurfaceY(0, 3.8, data.radius, false)+3.0, 3.8, 0.85, 1));
+  } else if (idx === 2) {
+    islGroup.add(createDragonKiln(-2.5, getIslandLocalSurfaceY(-2.5, -1.0, data.radius, false), -1.0, 2));
+    const p = createOrientalPavilion({ scale: 0.92, tiers: 1, pillarColor: 0x8f563b, roofColor: 0x385952 }); p.position.set(3.2, getIslandLocalSurfaceY(3.2, -2.5, data.radius, false), -2.5); islGroup.add(p);
+    islGroup.add(createCottage(3.5, 0.5, 2.5, 0xd8c3b0, 0x5c3e32, 0.85, false));
+  } else if (idx === 3) {
+    const bp = createOrientalPavilion({ scale: 1.05, tiers: 1, pillarColor: 0x6e8c4a, roofColor: 0xc9a659 }); bp.position.set(0, getIslandLocalSurfaceY(0, -1.8, data.radius, false), -1.8); islGroup.add(bp);
+    const exBasket = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8, 0), new THREE.MeshStandardMaterial({ color: 0xc9a659, emissive: 0x4d3a12, emissiveIntensity: 0.25 }));
+    exBasket.position.set(2.6, 1.8, 2.4); exBasket.userData = { type: 'exhibit', islandIdx: 3 }; clickableObjects.push(exBasket);
+    animatedProps.push({ type: 'bob', mesh: exBasket, baseY: 1.8, phase: 0.5 }); islGroup.add(exBasket);
+    islGroup.add(createCottage(-4.6, 0.5, -1.0, 0xcab888, 0x6e8c4a, 0.82, false));
+    islGroup.add(createCottage(4.6, 0.5, -0.5, 0xbca878, 0x769c52, 0.78, false));
+    for (let b = 0; b < 18; b++) {
+      const ang = (b/18)*Math.PI*2, dist = data.radius*(0.68+(b%3)*0.08);
+      const bx = Math.cos(ang)*dist, bz = Math.sin(ang)*dist;
+      if (bz > 4 && Math.abs(bx) < 3.5) continue;
+      islGroup.add(createBamboo(bx, getIslandLocalSurfaceY(bx, bz, data.radius, false), bz, 4.5+(b%3)*1.1));
+    }
+  } else if (idx === 4) {
+    const mp = createOrientalPavilion({ scale: 1.05, tiers: 2, pillarColor: 0x1c1c24, roofColor: 0xd49b35 }); mp.position.set(0, getIslandLocalSurfaceY(0, -4.8, data.radius, false), -4.8); islGroup.add(mp);
+    islGroup.add(createMarketStall(-4.4, 0.65, 1.2, 0xc45a28, '木藝', PRODUCTS.filter(p => p.category==='木藝')));
+    islGroup.add(createMarketStall(0, 0.65, 2.2, 0x499c8c, '陶藝', PRODUCTS.filter(p => p.category==='陶藝')));
+    islGroup.add(createMarketStall(4.4, 0.65, 1.2, 0x6b9e48, '編織', PRODUCTS.filter(p => p.category==='編織')));
+  } else if (idx === 5) {
+    const st = createOrientalPavilion({ scale: 1.1, tiers: 1, pillarColor: 0xd93829, roofColor: 0x2b2338, hasScreen: true }); st.position.set(0, getIslandLocalSurfaceY(0, -2.5, data.radius, false), -2.5); islGroup.add(st);
+    const desk = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.85, 1.5), new THREE.MeshStandardMaterial({ color: 0x8b5a2b }));
+    desk.position.set(2.5, 1.0, 2.5); desk.castShadow = true; desk.userData = { type: 'experience' }; clickableObjects.push(desk); islGroup.add(desk);
+  }
+
+  const npcX = isHub ? -2.8 : -2.6, npcZ = isHub ? 4.8 : 4.2;
+  const npcY = getIslandLocalSurfaceY(npcX, npcZ, data.radius, isHub);
+  const npcObj = createMasterNPC(npcX, npcY, npcZ, data.robeColor, idx); islGroup.add(npcObj.group);
+  interactables.push({ type: 'npc', islandIdx: idx, localPos: new THREE.Vector3(npcX, npcY, npcZ), obj: npcObj, data });
+
+  const tc = isHub ? 10 : 6;
+  for (let t = 0; t < tc; t++) {
+    const ang = (t/tc)*Math.PI*2 + idx*0.6, dist = data.radius*0.78;
+    const tx = Math.cos(ang)*dist, tz = Math.sin(ang)*dist;
+    if (Math.abs(tx) < 3.5 && tz > 4) continue;
+    islGroup.add(createStylizedTree(tx, getIslandLocalSurfaceY(tx, tz, data.radius, isHub), tz, 0.78+(t%2)*0.2, data.foliageColor));
+  }
+  islandGroups.push({ group: islGroup, data, isHub });
+
+  const lbl = document.createElement('div'); lbl.className = 'island-label';
+  lbl.innerHTML = `<span class="dot"></span>${data.name}`;
+  lbl.addEventListener('click', () => teleportToIsland(idx, true));
+  document.body.appendChild(lbl);
+  labelElements.push({ el: lbl, pos: new THREE.Vector3(data.pos[0], data.pos[1]+(isHub?8.0:6.6), data.pos[2]) });
+
+  const nlbl = document.createElement('div'); nlbl.className = 'npc-label';
+  nlbl.textContent = `${data.icon} ${data.masterName}`;
+  document.body.appendChild(nlbl);
+  npcLabelElements.push({ el: nlbl, islandIdx: idx, pos: new THREE.Vector3(data.pos[0]+npcX, data.pos[1]+npcY+3.0, data.pos[2]+npcZ) });
+});
+
+const hubData = ISLANDS_DATA[0];
+const bWood = new THREE.MeshStandardMaterial({ color: 0xa66e46, roughness: 0.78 });
+const rRed = new THREE.MeshStandardMaterial({ color: 0xb8382c, roughness: 0.55 });
+for (let i = 1; i <= 5; i++) {
+  const tg = ISLANDS_DATA[i];
+  const dir = new THREE.Vector3(tg.pos[0]-hubData.pos[0], 0, tg.pos[2]-hubData.pos[2]).normalize();
+  const start = new THREE.Vector3(hubData.pos[0], hubData.pos[1]+0.55, hubData.pos[2]).addScaledVector(dir, hubData.radius-1.2);
+  const end = new THREE.Vector3(tg.pos[0], tg.pos[1]+0.55, tg.pos[2]).addScaledVector(dir, -(tg.radius-1.2));
+  const length = start.distanceTo(end), archH = 2.6, segs = 16, width = 2.6;
+  for (let s = 0; s < segs; s++) {
+    const t0 = s/segs, t1 = (s+1)/segs, tm = (t0+t1)/2;
+    const p1 = start.clone().lerp(end, t1); p1.y += Math.sin(t1*Math.PI)*archH;
+    const pm = start.clone().lerp(end, tm); pm.y += Math.sin(tm*Math.PI)*archH;
+    const plank = new THREE.Mesh(new THREE.BoxGeometry(width, 0.22, length/segs+0.12), bWood);
+    plank.position.copy(pm); plank.lookAt(p1); plank.receiveShadow = true; plank.castShadow = true; scene.add(plank);
+    if (s%2===0) {
+      const side = new THREE.Vector3(-dir.z, 0, dir.x);
+      [-1.18, 1.18].forEach(o => {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.92, 0.16), rRed);
+        p.position.copy(pm).addScaledVector(side, o); p.position.y += 0.45; scene.add(p);
+      });
+    }
+  }
+  bridges.push({ start, end, archH, width: width+0.5 });
+}
+
+const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, transparent: true, opacity: 0.68, flatShading: true });
+const clouds = [];
+for (let c = 0; c < 48; c++) {
+  const cl = new THREE.Group();
+  for (let p = 0; p < 4; p++) {
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(2.6+Math.random()*3.0, 1), cloudMat);
+    m.position.set((p-1.5)*3.4, (Math.random()-0.5)*1.2, (Math.random()-0.5)*2.4); m.scale.y = 0.48; cl.add(m);
+  }
+  const a = Math.random()*Math.PI*2, d = 30+Math.random()*95;
+  cl.position.set(Math.cos(a)*d, -14-Math.random()*8, Math.sin(a)*d); scene.add(cl);
+  clouds.push({ mesh: cl, speed: 0.012+Math.random()*0.015 });
+}
+const pGeo = new THREE.BufferGeometry(), pArr = new Float32Array(300*3);
+for (let i = 0; i < 300; i++) { pArr[i*3] = (Math.random()-0.5)*130; pArr[i*3+1] = -2+Math.random()*34; pArr[i*3+2] = (Math.random()-0.5)*130; }
+pGeo.setAttribute('position', new THREE.BufferAttribute(pArr, 3));
+const firefliesMat = new THREE.PointsMaterial({ color: 0xffe699, size: 0.42, transparent: true, opacity: 0.78 });
+const fireflies = new THREE.Points(pGeo, firefliesMat); scene.add(fireflies);
+
+// 緩慢飄落的花瓣粒子
+const petalGeo = new THREE.BufferGeometry(), petalArr = new Float32Array(120*3);
+for (let i = 0; i < 120; i++) { petalArr[i*3] = (Math.random()-0.5)*95; petalArr[i*3+1] = 2+Math.random()*28; petalArr[i*3+2] = (Math.random()-0.5)*95; }
+petalGeo.setAttribute('position', new THREE.BufferAttribute(petalArr, 3));
+const petals = new THREE.Points(petalGeo, new THREE.PointsMaterial({ color: 0xf7b2bd, size: 0.28, transparent: true, opacity: 0.85 }));
+scene.add(petals);
+
+// ==========================================
+// 6. 玩家控制、虛擬搖桿與地面物理
+// ==========================================
+const player = createPlayerCharacter(); scene.add(player.group);
+const playerState = { pos: new THREE.Vector3(0, 4.2, 5.8), vel: new THREE.Vector3(0,0,0), yaw: Math.PI, isGrounded: false, walkCycle: 0, currentIslandIdx: 0 };
+let nearestInteractable = null;
+
+function getGroundInfo(wx, wz, cy) {
+  for (let i = 0; i < islandGroups.length; i++) {
+    const isl = islandGroups[i], lx = wx - isl.group.position.x, lz = wz - isl.group.position.z;
+    if (Math.hypot(lx, lz) <= isl.data.radius*0.99) {
+      const sy = isl.group.position.y + getIslandLocalSurfaceY(lx, lz, isl.data.radius, isl.isHub) + 0.05;
+      if (cy >= sy-1.8 && cy <= sy+1.4) return { onGround: true, groundY: sy, islandIdx: i };
+    }
+  }
+  for (let b = 0; b < bridges.length; b++) {
+    const br = bridges[b], ab = new THREE.Vector2(br.end.x-br.start.x, br.end.z-br.start.z);
+    const ap = new THREE.Vector2(wx-br.start.x, wz-br.start.z), t = Math.max(0, Math.min(1, ap.dot(ab)/ab.lengthSq()));
+    if (Math.hypot(wx-(br.start.x+ab.x*t), wz-(br.start.z+ab.y*t)) <= br.width*0.55) {
+      const by = br.start.y + (br.end.y-br.start.y)*t + Math.sin(t*Math.PI)*br.archH + 0.14;
+      if (cy >= by-1.8 && cy <= by+1.6) return { onGround: true, groundY: by, islandIdx: playerState.currentIslandIdx };
+    }
+  }
+  return { onGround: false, groundY: -999, islandIdx: -1 };
+}
+
+function teleportToIsland(idx, openDrawer = false) {
+  const isl = islandGroups[idx], sz = isl.isHub ? 5.6 : 6.2;
+  const ly = getIslandLocalSurfaceY(0, sz, isl.data.radius, isl.isHub);
+  playerState.pos.set(isl.group.position.x, isl.group.position.y+ly+0.3, isl.group.position.z+sz);
+  playerState.vel.set(0,0,0); playerState.currentIslandIdx = idx;
+  controls.target.set(playerState.pos.x, playerState.pos.y+1.5, playerState.pos.z);
+  camera.position.set(playerState.pos.x-3, playerState.pos.y+9.5, playerState.pos.z+15.5);
+  document.querySelectorAll('.island-tab').forEach(b => b.classList.toggle('active', Number(b.dataset.index)===idx));
+  document.getElementById('location-indicator').textContent = `目前展區：${isl.data.name}`;
+  if (openDrawer) openIslandDrawer(idx);
+}
+
+// 虛擬搖桿邏輯
+let joyVec = { x: 0, y: 0 };
+const joyZone = document.getElementById('joystick-zone'), joyKnob = document.getElementById('joystick-knob');
+let joyActive = false;
+function handleJoy(cx, cy) {
+  const r = joyZone.getBoundingClientRect();
+  const dx = cx - (r.left + r.width/2), dy = cy - (r.top + r.height/2);
+  const max = 38, dist = Math.min(Math.hypot(dx, dy), max), ang = Math.atan2(dy, dx);
+  const nx = Math.cos(ang)*dist, ny = Math.sin(ang)*dist;
+  joyKnob.style.transform = `translate(${nx}px, ${ny}px)`;
+  joyVec.x = nx / max; joyVec.y = ny / max;
+}
+joyZone.addEventListener('pointerdown', e => { joyActive = true; joyZone.setPointerCapture(e.pointerId); handleJoy(e.clientX, e.clientY); });
+joyZone.addEventListener('pointermove', e => { if (joyActive) handleJoy(e.clientX, e.clientY); });
+const endJoy = () => { joyActive = false; joyVec = { x: 0, y: 0 }; joyKnob.style.transform = 'translate(0,0)'; };
+joyZone.addEventListener('pointerup', endJoy); joyZone.addEventListener('pointercancel', endJoy);
+document.getElementById('mob-jump').onclick = () => { if (playerState.isGrounded) { playerState.vel.y = 9.5; playerState.isGrounded = false; } };
+document.getElementById('mob-interact').onclick = () => { if (nearestInteractable) triggerInteract(); else openIslandDrawer(playerState.currentIslandIdx); };
+document.getElementById('btn-toggle-touch').onclick = () => document.body.classList.toggle('touch-ui');
+if ('ontouchstart' in window || navigator.maxTouchPoints > 0) document.body.classList.add('touch-ui');
+
+// ==========================================
+// 7. 語音導覽 (Web Speech API)
+// ==========================================
+let currentVoiceText = '';
+function playVoice(title, text) {
+  currentVoiceText = text;
+  document.getElementById('voice-title').textContent = `🎧 語音導覽｜${title}`;
+  document.getElementById('voice-sub').textContent = text;
+  document.getElementById('voice-bar').classList.add('show');
+  if ('speechSynthesis' in window) {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'zh-TW'; u.rate = 0.96;
+    speechSynthesis.speak(u);
+  }
+}
+document.getElementById('voice-play').onclick = () => {
+  if ('speechSynthesis' in window) {
+    if (speechSynthesis.paused) speechSynthesis.resume();
+    else if (currentVoiceText) playVoice(document.getElementById('voice-title').textContent.replace('🎧 語音導覽｜',''), currentVoiceText);
+  }
+};
+document.getElementById('voice-pause').onclick = () => { if ('speechSynthesis' in window) speechSynthesis.pause(); };
+document.getElementById('voice-replay').onclick = () => { if (currentVoiceText) playVoice(document.getElementById('voice-title').textContent.replace('🎧 語音導覽｜',''), currentVoiceText); };
+document.getElementById('voice-close').onclick = () => {
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  document.getElementById('voice-bar').classList.remove('show');
+};
+
+// ==========================================
+// 8. 側邊欄、互動展覽、比較拉桿、小測驗、選物詳情
+// ==========================================
+const drawer = document.getElementById('side-drawer');
+let currentDrawerIdx = 0;
+function isAnyModalOpen() { return ['stamp-modal','fav-modal','cart-modal','experience-modal'].some(id => document.getElementById(id).classList.contains('open')); }
+function showToast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 2800); }
+
+function switchDrawerTab(tab) {
+  document.querySelectorAll('.dtab-btn').forEach(b => b.classList.toggle('active', b.dataset.dtab === tab));
+  document.querySelectorAll('.dpanel').forEach(p => p.classList.toggle('active', p.id === `dpanel-${tab}`));
+  if (tab === 'steps' && currentDrawerIdx >= 1 && currentDrawerIdx <= 3) awardStamp(`step-${currentDrawerIdx}`, `${ISLANDS_DATA[currentDrawerIdx].name.replace('島','')}工法通`);
+}
+document.querySelectorAll('.dtab-btn').forEach(b => b.addEventListener('click', () => switchDrawerTab(b.dataset.dtab)));
+document.getElementById('dr-close').onclick = () => drawer.classList.remove('open');
+
+function renderMiniLabHTML(cat) {
+  if (cat === '木藝') return `<div class="mini-lab"><h5>手作體驗・榫卯咬合</h5><p>點擊木榫方塊使其全部「⌶ 咬合」獲得徽章：</p><div class="wood-slots" id="wood-slots"></div><div id="lab-msg" style="font-size:12px;color:var(--jade);"></div></div>`;
+  if (cat === '陶藝') return `<div class="mini-lab"><h5>手作體驗・拉坯定型</h5><p>拖曳拉桿將寬度調整至 60～70 之間獲得徽章：</p><div id="clay-shape" style="height:56px;width:46px;margin:6px auto 8px;background:#8c7a6b;border-radius:10px 10px 22px 22px;transition:width 0.12s;"></div><input type="range" id="clay-slider" min="32" max="96" value="46" style="width:180px;"><div id="lab-msg" style="font-size:12px;color:var(--jade);margin-top:5px;">目前寬度：46</div></div>`;
+  return `<div class="mini-lab"><h5>手作體驗・挑一壓一</h5><p>點擊方格全部呈現「✦」交織獲得徽章：</p><div class="weave-grid" id="weave-grid"></div><div id="lab-msg" style="font-size:12px;color:var(--jade);"></div></div>`;
+}
+function bindMiniLab(cat) {
+  if (cat === '木藝') {
+    const slots = document.getElementById('wood-slots'); if (!slots) return;
+    const state = [0,1,0];
+    const draw = () => {
+      slots.innerHTML = state.map((v,i) => `<button type="button" class="wood-piece" data-i="${i}">${v?'⌶ 咬合':'─ 未對齊'}</button>`).join('');
+      slots.querySelectorAll('button').forEach(b => b.onclick = () => {
+        const i = Number(b.dataset.i); state[i] = state[i]?0:1; draw();
+        if (state.every(x=>x===1)) { document.getElementById('lab-msg').textContent = '三軸榫卯已完全咬合！'; awardStamp('game-1', '榫卯體驗師'); }
+      });
+    }; draw();
+  } else if (cat === '陶藝') {
+    const s = document.getElementById('clay-slider'), sh = document.getElementById('clay-shape'), m = document.getElementById('lab-msg'); if (!s) return;
+    s.oninput = () => {
+      const v = Number(s.value); sh.style.width = `${v}px`; m.textContent = `目前寬度：${v}`;
+      if (v >= 60 && v <= 70) { m.textContent = `寬度 ${v}（完美比例！）`; awardStamp('game-2', '拉坯體驗師'); }
+    };
+  } else {
+    const g = document.getElementById('weave-grid'); if (!g) return;
+    const cells = [1,0,1,0,0,1,0,1];
+    const draw = () => {
+      g.innerHTML = cells.map((v,i) => `<div class="weave-cell ${v?'alt':''}" data-i="${i}">${v?'✦':'─'}</div>`).join('');
+      g.querySelectorAll('.weave-cell').forEach(el => el.onclick = () => {
+        const i = Number(el.dataset.i); cells[i] = cells[i]?0:1; draw();
+        if (cells.every(x=>x===1)) { document.getElementById('lab-msg').textContent = '經緯交織完成！'; awardStamp('game-3', '經緯體驗師'); }
+      });
+    }; draw();
+  }
+}
+
+function renderDrawerProductList(islandData, filterCat) {
+  const box = document.getElementById('dpanel-products');
+  const fHTML = islandData.islandType === 'market' ? `<div class="market-filter-bar">${['全部','木藝','陶藝','編織'].map(c => `<button type="button" class="filter-chip ${c===filterCat?'active':''}" data-cat="${c}">${c}</button>`).join('')}</div>` : '';
+  const list = islandData.islandType === 'market' ? (filterCat==='全部'?PRODUCTS:PRODUCTS.filter(p=>p.category===filterCat)) : PRODUCTS.filter(p=>islandData.craftCategories.includes(p.category));
+  box.innerHTML = fHTML + `<div class="drawer-products">${list.map(p => `
+    <div class="dprod-card" data-pid="${p.id}">
+      <button type="button" class="fav-btn" data-fav="${p.id}" title="加入收藏">${favIds.has(p.id)?'❤️':'🤍'}</button>
+      <div class="dprod-thumb"><img src="${p.image}" alt="${p.name}" onerror="this.outerHTML='${p.icon}'"></div>
+      <div class="dprod-info">
+        <h4>${p.name}</h4>
+        <div class="dprod-price">NT$ ${p.price.toLocaleString()}</div>
+        <div class="dprod-sub">${p.category}・${p.master}<br>${p.craft}</div>
+      </div>
+    </div>`).join('')}</div>`;
+  box.querySelectorAll('.filter-chip').forEach(ch => ch.onclick = () => renderDrawerProductList(islandData, ch.dataset.cat));
+  box.querySelectorAll('.fav-btn').forEach(btn => btn.onclick = e => {
+    e.stopPropagation(); const id = btn.dataset.fav;
+    if (favIds.has(id)) favIds.delete(id); else favIds.add(id);
+    saveState(); btn.textContent = favIds.has(id) ? '❤️' : '🤍';
+    showToast(favIds.has(id) ? '已加入我的收藏' : '已移除收藏');
+  });
+  box.querySelectorAll('.dprod-card').forEach(c => c.onclick = () => openProductInDrawer(c.dataset.pid));
+}
+
+function openIslandDrawer(idx, defaultTab = null) {
+  currentDrawerIdx = idx;
+  const d = ISLANDS_DATA[idx];
+  if (idx >= 1 && idx <= 3) awardStamp(`visit-${idx}`, `拜訪${d.masterName}`);
+
+  document.getElementById('dr-tabs').style.display = 'flex';
+  document.getElementById('dr-kicker').textContent = d.kicker;
+  document.getElementById('dr-title').textContent = `${d.icon} ${d.name}`;
+  document.getElementById('dr-subtitle').textContent = `${d.masterName}｜${d.masterRole}`;
+  document.getElementById('dtab-btn-steps').style.display = (d.steps && d.steps.length > 0) ? 'inline-block' : 'none';
+
+  document.getElementById('dpanel-story').innerHTML = `
+    ${d.portrait ? `<div class="portrait-box"><img src="${d.portrait}" alt="${d.masterName}" style="object-position:${d.portraitPos || 'center'};" onerror="this.parentElement.style.display='none'"></div>` : ''}
+    <button type="button" class="btn-jade" id="btn-play-master-voice" style="width:100%;margin-bottom:14px;">🎧 播放 ${d.masterName} 語音導覽</button>
+    <p class="mag-lead">${d.bio}</p>
+    <div class="mag-box"><strong>重要經歷與特色</strong><br>${d.highlights.map(h => `・${h}`).join('<br>')}</div>
+    ${d.islandType === 'reservation' ? `<button type="button" class="btn-primary" id="btn-dr-exp" style="width:100%;">開啟實體體驗預約單</button>` : ''}
+  `;
+  document.getElementById('btn-play-master-voice').onclick = () => playVoice(d.masterName, d.voiceScript);
+  const expBtn = document.getElementById('btn-dr-exp'); if (expBtn) expBtn.onclick = openExperienceModal;
+
+  if (d.steps && d.steps.length > 0) {
+    document.getElementById('dpanel-steps').innerHTML = `
+      <div class="step-timeline">
+        ${d.steps.map((st,i) => `<div class="step-item"><div class="step-num">${i+1}</div><div class="step-content"><h5>${st.title}</h5><p>${st.desc}</p></div></div>`).join('')}
+      </div>
+      ${d.detailImg ? `<div class="mag-box"><strong>細節賞析</strong><img src="${d.detailImg}" style="width:100%;border-radius:8px;margin:8px 0;" alt="細節"><br>${d.detailCaption}</div>` : ''}
+      ${d.beforeImg && d.afterImg ? `
+        <div style="font-size:12.5px;color:var(--gold);margin-top:10px;">製作前後比較（左右拖曳檢視）</div>
+        <div class="ba-wrapper">
+          <img src="${d.beforeImg}" alt="製作前">
+          <div class="ba-after-layer" id="ba-layer"><img src="${d.afterImg}" alt="製作後"></div>
+          <span class="ba-label left">完成後</span><span class="ba-label right">製作前</span>
+          <input type="range" min="0" max="100" value="50" class="ba-slider" id="ba-slider">
+        </div>` : ''}
+      ${renderMiniLabHTML(d.badgeCategory)}
+      ${d.quiz ? `
+        <div class="quiz-box">
+          <div style="font-size:13px;color:var(--jade);font-weight:700;">💡 工藝知識小測驗</div>
+          <div style="font-size:13px;margin:6px 0;">${d.quiz.q}</div>
+          ${d.quiz.opts.map((o,oi) => `<button type="button" class="quiz-opt" data-oi="${oi}">${o}</button>`).join('')}
+          <div id="quiz-msg" style="font-size:12px;margin-top:6px;color:var(--gold);"></div>
+        </div>` : ''}
+    `;
+    const baS = document.getElementById('ba-slider'), baL = document.getElementById('ba-layer');
+    if (baS && baL) baS.oninput = () => baL.style.width = `${baS.value}%`;
+    bindMiniLab(d.badgeCategory);
+    document.querySelectorAll('.quiz-opt').forEach(btn => btn.onclick = () => {
+      const oi = Number(btn.dataset.oi);
+      document.querySelectorAll('.quiz-opt').forEach(b => b.classList.remove('correct','wrong'));
+      if (oi === d.quiz.ans) { btn.classList.add('correct'); document.getElementById('quiz-msg').textContent = '答對了！非常了解這項工藝呢。'; }
+      else { btn.classList.add('wrong'); document.getElementById('quiz-msg').textContent = '再試試看喔！'; }
+    });
+  }
+
+  renderDrawerProductList(d, '全部');
+  switchDrawerTab(defaultTab || (d.islandType === 'market' ? 'products' : 'story'));
+  drawer.classList.add('open');
+}
+
+function openProductInDrawer(pid) {
+  const p = PRODUCTS.find(x => x.id === pid); if (!p) return;
+  const masterIsl = ISLANDS_DATA.find(x => x.masterName === p.master); let qty = 1;
+  document.getElementById('dr-kicker').textContent = `${p.category}・選物誌`;
+  document.getElementById('dr-title').textContent = p.name;
+  document.getElementById('dr-subtitle').textContent = `${p.studio}｜職人：${p.master}`;
+  document.getElementById('dr-tabs').style.display = 'none';
+  document.querySelectorAll('.dpanel').forEach(pl => pl.classList.remove('active'));
+  const dp = document.getElementById('dpanel-detail'); dp.classList.add('active');
+  dp.innerHTML = `
+    <div class="pd-hero-img"><img src="${p.image}" alt="${p.name}" onerror="this.outerHTML='${p.icon}'"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <span style="font-size:21px;color:var(--gold);font-weight:700;">NT$ ${p.price.toLocaleString()}</span>
+      <button type="button" class="btn-secondary" id="pd-fav-btn">${favIds.has(pid)?'❤️ 已收藏':'🤍 加入收藏'}</button>
+    </div>
+    <div class="mag-box"><strong>材質：</strong>${p.material}<br><strong>工法：</strong>${p.craft}<br><strong>工作室：</strong>${p.studio}</div>
+    <p class="mag-lead">${p.story}</p>
+    ${masterIsl ? `<button type="button" class="btn-jade" id="btn-view-master" style="width:100%;margin-bottom:12px;">前往 ${masterIsl.name} 查看工法與語音</button>` : ''}
+    <div style="display:flex;align-items:center;gap:12px;margin:12px 0;">
+      <span style="font-size:13px;color:var(--gold);">數量</span>
+      <button type="button" class="qty-btn" id="pd-dec">−</button><span id="pd-qty" style="min-width:22px;text-align:center;font-weight:700;">1</span><button type="button" class="qty-btn" id="pd-inc">+</button>
+    </div>
+    <div style="display:flex;gap:10px;">
+      <button type="button" class="btn-secondary" id="pd-back">返回</button>
+      <button type="button" class="btn-primary" id="pd-add" style="flex:1;">加入購物車</button>
+    </div>
+  `;
+  document.getElementById('pd-fav-btn').onclick = () => {
+    if (favIds.has(pid)) favIds.delete(pid); else favIds.add(pid); saveState();
+    document.getElementById('pd-fav-btn').textContent = favIds.has(pid) ? '❤️ 已收藏' : '🤍 加入收藏';
+  };
+  document.getElementById('pd-dec').onclick = () => { if (qty>1) { qty--; document.getElementById('pd-qty').textContent = qty; } };
+  document.getElementById('pd-inc').onclick = () => { qty++; document.getElementById('pd-qty').textContent = qty; };
+  document.getElementById('pd-back').onclick = () => openIslandDrawer(playerState.currentIslandIdx);
+  document.getElementById('pd-add').onclick = () => {
+    const ex = cart.find(x => x.productId === pid); if (ex) ex.qty += qty; else cart.push({ productId: pid, qty });
+    saveState(); showToast(`已加入購物車：${p.name} × ${qty}`);
+  };
+  const vm = document.getElementById('btn-view-master'); if (vm && masterIsl) vm.onclick = () => teleportToIsland(ISLANDS_DATA.indexOf(masterIsl), true);
+  drawer.classList.add('open');
+}
+
+// 集章與紀念冊 Modal
+document.getElementById('btn-open-stamps').onclick = () => {
+  const allDone = earnedStamps.size === STAMPS_DEF.length;
+  document.getElementById('stamp-modal-body').innerHTML = `
+    <p style="font-size:13.5px;color:var(--ink-dim);margin:0 0 12px;">目前進度：<b>${earnedStamps.size} / ${STAMPS_DEF.length}</b> 枚徽章。集滿即可解鎖「台灣工藝探索紀念冊」！</p>
+    <div class="stamp-grid">
+      ${STAMPS_DEF.map(s => `<div class="stamp-card ${earnedStamps.has(s.id)?'earned':''}"><div class="stamp-icon">${s.icon}</div><h5>${s.title}</h5><p>${s.desc}</p></div>`).join('')}
+    </div>
+    ${allDone ? `<div class="summary-card"><h4>🎉 已解鎖：台灣工藝探索紀念冊</h4>您已完成鹿港木雕、竹南蛇窯陶藝與苗栗竹藤編三大工藝的探索、工法學習與手作體驗，誠摯邀請您將這份台灣手工藝的溫度帶回日常。</div>` : `<div class="mag-box">尚未集滿全部徽章，歡迎前往木雕島、陶藝島與編織島拜訪職人、切換「工法與展覽」並完成手作體驗！</div>`}
+  `;
+  document.getElementById('stamp-modal').classList.add('open');
+};
+document.getElementById('stamp-close-x').onclick = () => document.getElementById('stamp-modal').classList.remove('open');
+
+// 收藏與商品比較 Modal
+document.getElementById('btn-open-favs').onclick = () => {
+  const favProds = PRODUCTS.filter(p => favIds.has(p.id));
+  const body = document.getElementById('fav-modal-body');
+  if (favProds.length === 0) {
+    body.innerHTML = `<div style="text-align:center;color:var(--ink-dim);padding:24px;">尚未收藏任何商品，請至展區或市集島點擊愛心收藏，即可在此並排比較價格、材質與工法。</div>`;
+  } else {
+    body.innerHTML = `<div style="overflow-x:auto;"><table class="compare-table">
+      <tr><th>商品</th>${favProds.map(p=>`<td style="text-align:center;"><img src="${p.image}" style="width:72px;height:72px;object-fit:cover;border-radius:8px;margin-bottom:4px;"><br><b>${p.name}</b><br><button type="button" class="btn-secondary" style="margin-top:6px;padding:3px 8px;font-size:11px;" onclick="removeFav('${p.id}')">移除</button></td>`).join('')}</tr>
+      <tr><th>價格</th>${favProds.map(p=>`<td style="color:var(--gold);font-weight:700;">NT$ ${p.price.toLocaleString()}</td>`).join('')}</tr>
+      <tr><th>材質</th>${favProds.map(p=>`<td>${p.material}</td>`).join('')}</tr>
+      <tr><th>工法</th>${favProds.map(p=>`<td>${p.craft}</td>`).join('')}</tr>
+      <tr><th>職人／工作室</th>${favProds.map(p=>`<td>${p.master}<br><span style="color:var(--ink-dim);font-size:11.5px;">${p.studio}</span></td>`).join('')}</tr>
+      <tr><th>故事</th>${favProds.map(p=>`<td>${p.story}</td>`).join('')}</tr>
+    </table></div>`;
+  }
+  document.getElementById('fav-modal').classList.add('open');
+};
+window.removeFav = (id) => { favIds.delete(id); saveState(); document.getElementById('btn-open-favs').click(); };
+document.getElementById('fav-close-x').onclick = () => document.getElementById('fav-modal').classList.remove('open');
+
+// ==========================================
+// 9. Raycaster、購物車與純前端預約
+// ==========================================
+const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
+renderer.domElement.addEventListener('pointerdown', e => {
+  if (isAnyModalOpen()) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  pointer.x = ((e.clientX-r.left)/r.width)*2-1; pointer.y = -((e.clientY-r.top)/r.height)*2+1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(clickableObjects, false);
+  if (hits.length > 0) {
+    const ud = hits[0].object.userData;
+    if (ud.type === 'product') openProductInDrawer(ud.productId);
+    else if (ud.type === 'map-island') teleportToIsland(ud.islandIdx, true);
+    else if (ud.type === 'npc') openIslandDrawer(ud.islandIdx, 'story');
+    else if (ud.type === 'exhibit') openIslandDrawer(ud.islandIdx, 'steps');
+    else if (ud.type === 'experience') openExperienceModal();
+  }
+});
+
+function triggerInteract() {
+  if (!nearestInteractable) return;
+  if (nearestInteractable.data.islandType === 'reservation') openExperienceModal();
+  else openIslandDrawer(nearestInteractable.islandIdx, 'story');
+}
+
+const keys = {};
+window.addEventListener('keydown', e => {
+  if (isAnyModalOpen()) { if (e.code === 'Escape') ['stamp-modal','fav-modal','cart-modal','experience-modal'].forEach(id => document.getElementById(id).classList.remove('open')); return; }
+  keys[e.code] = true;
+  if (e.code === 'Space' && playerState.isGrounded) { playerState.vel.y = 9.5; playerState.isGrounded = false; }
+  if (e.code === 'KeyF') triggerInteract();
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+function renderCart() {
+  const box = document.getElementById('cart-items-container'), sub = document.getElementById('cart-subtotal-display'), go = document.getElementById('cart-go-checkout');
+  if (cart.length === 0) { box.innerHTML = `<div style="text-align:center;color:var(--ink-dim);padding:20px;">購物車目前是空的。</div>`; sub.textContent = '總金額：NT$ 0'; go.disabled = true; return; }
+  go.disabled = false; let total = 0;
+  box.innerHTML = cart.map(it => {
+    const p = PRODUCTS.find(x => x.id === it.productId), line = p.price*it.qty; total += line;
+    return `<div class="cart-item-row"><div><div style="font-size:14px;">${p.name}</div><div style="font-size:12px;color:var(--gold);">NT$ ${p.price.toLocaleString()} × ${it.qty} = NT$ ${line.toLocaleString()}</div></div><div style="display:flex;align-items:center;gap:6px;"><button type="button" class="qty-btn" data-act="dec" data-pid="${p.id}">−</button><span>${it.qty}</span><button type="button" class="qty-btn" data-act="inc" data-pid="${p.id}">+</button><button type="button" style="background:none;border:none;color:#f08a7a;cursor:pointer;font-size:12px;" data-act="rem" data-pid="${p.id}">移除</button></div></div>`;
+  }).join('');
+  sub.textContent = `總金額：NT$ ${total.toLocaleString()}`;
+  box.querySelectorAll('button').forEach(btn => btn.onclick = () => {
+    const i = cart.findIndex(x => x.productId === btn.dataset.pid); if (i === -1) return;
+    if (btn.dataset.act === 'inc') cart[i].qty++; else if (btn.dataset.act === 'dec') { cart[i].qty--; if (cart[i].qty<=0) cart.splice(i,1); } else cart.splice(i,1);
+    saveState(); renderCart();
+  });
+}
+document.getElementById('btn-open-cart').onclick = () => {
+  Object.keys(keys).forEach(k=>keys[k]=false);
+  document.getElementById('cart-view-list').style.display = 'block';
+  document.getElementById('cart-view-checkout').style.display = 'none';
+  document.getElementById('cart-view-success').style.display = 'none';
+  document.getElementById('order-error-banner').style.display = 'none';
+  renderCart(); document.getElementById('cart-modal').classList.add('open');
+};
+['cart-close-x','cart-continue','order-done-close'].forEach(id => document.getElementById(id).onclick = () => document.getElementById('cart-modal').classList.remove('open'));
+document.getElementById('cart-go-checkout').onclick = () => {
+  let total = 0; const lines = cart.map(it => { const p = PRODUCTS.find(x=>x.id===it.productId); total+=p.price*it.qty; return `${p.name} × ${it.qty}`; });
+  document.getElementById('ord-items-readonly').value = lines.join('、');
+  document.getElementById('ord-total-readonly').value = `NT$ ${total.toLocaleString()}`;
+  document.getElementById('cart-view-list').style.display = 'none';
+  document.getElementById('cart-view-checkout').style.display = 'block';
+};
+document.getElementById('checkout-back').onclick = () => {
+  document.getElementById('cart-view-checkout').style.display = 'none';
+  document.getElementById('cart-view-list').style.display = 'block';
+};
+document.getElementById('order-form').addEventListener('submit', e => {
+  e.preventDefault(); const err = document.getElementById('order-error-banner'); err.style.display = 'none';
+  const name = document.getElementById('ord-name').value.trim(), email = document.getElementById('ord-email').value.trim(), phone = document.getElementById('ord-phone').value.trim();
+  if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^[0-9\-\+\s]{8,15}$/.test(phone) || cart.length===0) {
+    err.textContent = '請填寫正確格式的姓名、Email 與聯絡電話。'; err.style.display = 'block'; return;
+  }
+  const oid = 'CS' + Date.now().toString().slice(-6);
+  document.getElementById('order-success-content').innerHTML = `<h4 style="color:var(--jade);margin:0 0 8px;">✅ 訂單提交成功！</h4><div><b>訂單編號：</b>${oid}</div><div><b>訂購人：</b>${name}</div><div><b>Email：</b>${email}</div><div><b>電話：</b>${phone}</div><div><b>總金額：</b>${document.getElementById('ord-total-readonly').value}</div>`;
+  cart = []; saveState(); document.getElementById('order-form').reset();
+  document.getElementById('cart-view-checkout').style.display = 'none';
+  document.getElementById('cart-view-success').style.display = 'block';
+  showToast('✅ 訂單已完成！');
+});
+
+function openExperienceModal() {
+  Object.keys(keys).forEach(k=>keys[k]=false);
+  document.getElementById('exp-form-view').style.display = 'block';
+  document.getElementById('exp-summary-view').style.display = 'none';
+  document.getElementById('exp-error-banner').style.display = 'none';
+  document.getElementById('experience-modal').classList.add('open');
+}
+['exp-close-x','exp-cancel','exp-done'].forEach(id => document.getElementById(id).onclick = () => document.getElementById('experience-modal').classList.remove('open'));
+document.getElementById('exp-form').addEventListener('submit', e => {
+  e.preventDefault(); const err = document.getElementById('exp-error-banner'); err.style.display = 'none';
+  const n = document.getElementById('exp-name').value.trim(), em = document.getElementById('exp-email').value.trim(), ph = document.getElementById('exp-phone').value.trim();
+  const cr = document.getElementById('exp-craft').value, dt = document.getElementById('exp-date').value, tm = document.getElementById('exp-time').value, pp = document.getElementById('exp-people').value;
+  if (!n || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em) || !/^[0-9\-\+\s]{8,15}$/.test(ph) || !dt) {
+    err.textContent = '請填寫正確格式的姓名、Email、聯絡電話與預約日期。'; err.style.display = 'block'; return;
+  }
+  document.getElementById('exp-summary-content').innerHTML = `<h4 style="color:var(--jade);margin:0 0 8px;">✅ 預約成功！</h4><div><b>預約人：</b>${n}</div><div><b>Email：</b>${em}</div><div><b>電話：</b>${ph}</div><div><b>體驗項目：</b>${cr}</div><div><b>日期時段：</b>${dt} ${tm}</div><div><b>人數：</b>${pp} 人</div>`;
+  document.getElementById('exp-form-view').style.display = 'none';
+  document.getElementById('exp-summary-view').style.display = 'block';
+  showToast('✅ 體驗預約成功！');
+});
+
+document.getElementById('enter-btn').onclick = () => {
+  document.getElementById('intro-overlay').classList.add('hidden');
+  document.getElementById('hud').classList.add('visible');
+  teleportToIsland(0, false);
+};
+document.querySelectorAll('.island-tab').forEach(b => b.onclick = () => teleportToIsland(Number(b.dataset.index), true));
+document.getElementById('interact-prompt').onclick = triggerInteract;
+
+const MOODS = {
+  day: { top: 0x2d5a9e, mid: 0x8bb6e8, bottom: 0xf7d7b5, fog: 0x8eb4e0, sun: 0xfff0d4, int: 1.48, cloud: 0xffffff, lanternInt: 0.45, ffOpacity: 0.55 },
+  dusk: { top: 0x2b2454, mid: 0xb85d6f, bottom: 0xffb36b, fog: 0xc97b77, sun: 0xff9e5e, int: 1.35, cloud: 0xffd2b8, lanternInt: 0.95, ffOpacity: 0.85 },
+  night: { top: 0x0b1226, mid: 0x1a2c4e, bottom: 0x35537a, fog: 0x162440, sun: 0x9ec5ff, int: 0.65, cloud: 0x6b84b0, lanternInt: 1.65, ffOpacity: 1.0 }
+};
+function setMood(k, id) {
+  const m = MOODS[k];
+  skyUniforms.topColor.value.setHex(m.top); skyUniforms.midColor.value.setHex(m.mid); skyUniforms.bottomColor.value.setHex(m.bottom);
+  scene.fog.color.setHex(m.fog); dirLight.color.setHex(m.sun); dirLight.intensity = m.int; cloudMat.color.setHex(m.cloud);
+  lanternGlowMats.forEach(mat => mat.emissiveIntensity = m.lanternInt);
+  firefliesMat.opacity = m.ffOpacity;
+  ['btn-day','btn-dusk','btn-night'].forEach(b => document.getElementById(b).classList.toggle('active', b===id));
+}
+document.getElementById('btn-day').onclick = () => setMood('day','btn-day');
+document.getElementById('btn-dusk').onclick = () => setMood('dusk','btn-dusk');
+document.getElementById('btn-night').onclick = () => setMood('night','btn-night');
+
+// ==========================================
+// 10. 主動畫迴圈
+// ==========================================
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.getElapsedTime();
+  animatedProps.forEach(p => {
+    if (p.type === 'luban') { p.mesh.rotation.y = t*0.4; p.mesh.rotation.x = Math.sin(t*0.5)*0.2; }
+    else if (p.type === 'spin') p.mesh.rotation.y = t*0.3;
+    else if (p.type === 'bob') { p.mesh.position.y = p.baseY + Math.sin(t*2+p.phase)*0.07; p.mesh.rotation.y = t*0.65; }
+  });
+  // NPC 呼吸起伏與指示菱形旋轉
+  interactables.forEach(it => {
+    if (it.type==='npc') {
+      it.obj.marker.rotation.y = t*1.8;
+      it.obj.marker.position.y = 2.48 + Math.sin(t*2.5)*0.08;
+      it.obj.inner.scale.y = 1 + Math.sin(t*2.1 + it.islandIdx)*0.018;
+    }
+  });
+  // 蛇窯煙囪飄煙動畫
+  smokeParticles.forEach(sp => {
+    const cycle = (t * 0.42 + sp.offset) % 1;
+    sp.mesh.position.y = sp.baseY + cycle * 2.8;
+    sp.mesh.position.x = Math.sin(t + sp.offset*8) * 0.22 * cycle;
+    sp.mesh.scale.setScalar(0.7 + cycle * 1.15);
+    sp.mesh.material.opacity = (1 - cycle) * 0.42;
+  });
+
+  if (!isAnyModalOpen()) {
+    const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
+    const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0,1,0)).normalize();
+    const md = new THREE.Vector3();
+    if (keys['KeyW']||keys['ArrowUp']) md.add(fwd);
+    if (keys['KeyS']||keys['ArrowDown']) md.sub(fwd);
+    if (keys['KeyD']||keys['ArrowRight']) md.add(right);
+    if (keys['KeyA']||keys['ArrowLeft']) md.sub(right);
+    if (Math.hypot(joyVec.x, joyVec.y) > 0.08) { md.addScaledVector(fwd, -joyVec.y); md.addScaledVector(right, joyVec.x); }
+
+    const moving = md.lengthSq() > 0.001;
+    if (moving) {
+      md.normalize(); playerState.pos.x += md.x*8.5*dt; playerState.pos.z += md.z*8.5*dt;
+      const ty = Math.atan2(md.x, md.z);
+      let d = ty - playerState.yaw; while (d > Math.PI) d -= Math.PI*2; while (d < -Math.PI) d += Math.PI*2;
+      playerState.yaw += d*10*dt; playerState.walkCycle += dt*11;
+    }
+    playerState.vel.y -= 22*dt; playerState.pos.y += playerState.vel.y*dt;
+    const g = getGroundInfo(playerState.pos.x, playerState.pos.z, playerState.pos.y);
+    if (g.onGround && playerState.vel.y <= 0) {
+      playerState.pos.y = g.groundY; playerState.vel.y = 0; playerState.isGrounded = true;
+      if (g.islandIdx !== -1 && g.islandIdx !== playerState.currentIslandIdx) {
+        playerState.currentIslandIdx = g.islandIdx;
+        document.getElementById('location-indicator').textContent = `目前展區：${ISLANDS_DATA[g.islandIdx].name}`;
+        document.querySelectorAll('.island-tab').forEach(b => b.classList.toggle('active', Number(b.dataset.index)===g.islandIdx));
+      }
+    }
+    if (playerState.pos.y < -22) teleportToIsland(Math.max(0, playerState.currentIslandIdx), false);
+    player.group.position.copy(playerState.pos); player.group.rotation.y = playerState.yaw;
+
+    // 走路時手腳擺動、身體微起伏與絲帶飄動
+    const swing = moving && playerState.isGrounded ? Math.sin(playerState.walkCycle)*0.48 : 0;
+    player.leftLeg.rotation.x = swing;
+    player.rightLeg.rotation.x = -swing;
+    player.leftArmPivot.rotation.x = -swing * 0.7;
+    player.rightArmPivot.rotation.x = swing * 0.35;
+    player.bodyGroup.position.y = moving && playerState.isGrounded ? Math.abs(Math.sin(playerState.walkCycle))*0.06 : Math.sin(t*2.4)*0.015;
+    player.rL.rotation.x = (moving ? 0.35 : 0.08) + Math.sin(t*4)*0.08;
+    player.rR.rotation.x = (moving ? 0.35 : 0.08) + Math.cos(t*4)*0.08;
+  }
+
+  nearestInteractable = null; let minDist = 3.5; const wv = new THREE.Vector3();
+  interactables.forEach(it => {
+    wv.copy(it.localPos).add(islandGroups[it.islandIdx].group.position);
+    const d = playerState.pos.distanceTo(wv); if (d < minDist) { minDist = d; nearestInteractable = it; }
+  });
+  const pr = document.getElementById('interact-prompt');
+  if (nearestInteractable && !isAnyModalOpen() && !drawer.classList.contains('open')) {
+    pr.textContent = `按 F 或點擊認識【${nearestInteractable.data.masterName}】`; pr.classList.add('show');
+  } else pr.classList.remove('show');
+
+  const prev = controls.target.clone();
+  controls.target.lerp(new THREE.Vector3(playerState.pos.x, playerState.pos.y+1.5, playerState.pos.z), 0.14);
+  camera.position.add(controls.target.clone().sub(prev)); controls.update();
+  clouds.forEach(c => { c.mesh.position.x += c.speed; if (c.mesh.position.x > 115) c.mesh.position.x = -115; });
+  fireflies.rotation.y = t*0.035;
+
+  // 花瓣緩慢飄落
+  const pPos = petals.geometry.attributes.position;
+  for (let i = 0; i < pPos.count; i++) {
+    let py = pPos.getY(i) - 0.028;
+    let px = pPos.getX(i) + Math.sin(t*0.8 + i)*0.012;
+    if (py < -2) py = 28;
+    pPos.setXY(i, px, py);
+  }
+  pPos.needsUpdate = true;
+
+  const hudVis = document.getElementById('hud').classList.contains('visible');
+  labelElements.forEach(lbl => {
+    if (!hudVis) { lbl.el.style.opacity='0'; lbl.el.style.pointerEvents='none'; return; }
+    const wp = lbl.pos.clone().project(camera);
+    if (wp.z > 1) { lbl.el.style.opacity='0'; lbl.el.style.pointerEvents='none'; }
+    else { lbl.el.style.left=`${(wp.x*0.5+0.5)*window.innerWidth}px`; lbl.el.style.top=`${(-wp.y*0.5+0.5)*window.innerHeight}px`; lbl.el.style.opacity='1'; lbl.el.style.pointerEvents='auto'; }
+  });
+  npcLabelElements.forEach(lbl => {
+    if (!hudVis || lbl.islandIdx !== playerState.currentIslandIdx) { lbl.el.style.opacity='0'; return; }
+    const wp = lbl.pos.clone().project(camera);
+    if (wp.z > 1) lbl.el.style.opacity='0';
+    else { lbl.el.style.left=`${(wp.x*0.5+0.5)*window.innerWidth}px`; lbl.el.style.top=`${(-wp.y*0.5+0.5)*window.innerHeight}px`; lbl.el.style.opacity='1'; }
+  });
+  renderer.render(scene, camera);
+}
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth/window.innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+saveState(); animate();
+</script>
+</body>
+</html>
