@@ -110,7 +110,7 @@
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
-    gap: 14px;
+    gap: 12px;
     flex-wrap: wrap;
   }
   .brand-box {
@@ -142,19 +142,21 @@
     border-radius: 999px;
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 12px;
+    flex-wrap: wrap;
     pointer-events: auto;
-    font-size: 13px;
+    font-size: 12.5px;
   }
   .quest-item {
     display: flex;
     align-items: center;
-    gap: 5px;
+    gap: 4px;
     color: var(--ink);
+    white-space: nowrap;
   }
   .quest-item b {
     color: var(--gold);
-    font-size: 14px;
+    font-size: 13.5px;
   }
 
   .controls-group {
@@ -176,11 +178,33 @@
     cursor: pointer;
     backdrop-filter: blur(10px);
     transition: all 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
   }
   .pill-btn:hover, .pill-btn.active {
     background: rgba(240, 201, 117, 0.24);
     border-color: var(--gold);
     color: var(--gold);
+  }
+  .pill-btn.cart-btn {
+    background: linear-gradient(135deg, rgba(224, 106, 59, 0.88), rgba(194, 70, 39, 0.92));
+    border-color: rgba(255, 224, 178, 0.65);
+    color: #fff9f0;
+    font-weight: 600;
+    box-shadow: 0 4px 16px rgba(217, 93, 57, 0.38);
+  }
+  .pill-btn.cart-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(217, 93, 57, 0.55);
+  }
+  .cart-badge-count {
+    background: #fff9f0;
+    color: #c24627;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
   }
 
   /* 底部操作提示與島嶼傳送列 */
@@ -204,6 +228,8 @@
     font-size: 12px;
     color: var(--ink-dim);
     letter-spacing: 0.06em;
+    max-width: 94vw;
+    text-align: center;
   }
   .key-hints kbd {
     background: rgba(240, 201, 117, 0.2);
@@ -272,6 +298,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    white-space: nowrap;
   }
   #interact-prompt.show {
     opacity: 1;
@@ -279,113 +306,474 @@
     transform: translateX(-50%) scale(1);
   }
 
-  /* 職人對話與工藝卷宗彈窗 */
-  #dialogue-modal {
+  /* 彈窗共用遮罩 */
+  .modal-backdrop {
     position: fixed;
     inset: 0;
     z-index: 15;
-    background: rgba(10, 14, 24, 0.65);
-    backdrop-filter: blur(4px);
+    background: rgba(10, 14, 24, 0.68);
+    backdrop-filter: blur(6px);
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 20px;
+    padding: 18px;
     opacity: 0;
     visibility: hidden;
-    transition: all 0.3s ease;
+    transition: all 0.28s ease;
   }
-  #dialogue-modal.open {
+  .modal-backdrop.open {
     opacity: 1;
     visibility: visible;
   }
+
+  /* 半透明古風三頁籤職人對話框 */
   .dialogue-box {
-    width: min(560px, 94vw);
-    background: linear-gradient(160deg, rgba(26, 36, 58, 0.96), rgba(16, 22, 38, 0.98));
-    border: 1px solid var(--gold);
-    border-radius: 18px;
-    padding: 26px 28px;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    width: min(760px, 95vw);
+    max-height: 88vh;
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(160deg, rgba(22, 32, 54, 0.90), rgba(14, 20, 36, 0.94));
+    border: 1.5px solid var(--gold);
+    border-radius: 20px;
+    padding: 24px 26px 20px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(240, 201, 117, 0.18);
+    backdrop-filter: blur(14px);
     position: relative;
+    user-select: text;
   }
   .dlg-header {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 14px;
     margin-bottom: 14px;
     padding-bottom: 12px;
-    border-bottom: 1px solid rgba(240, 201, 117, 0.22);
+    border-bottom: 1px solid rgba(240, 201, 117, 0.24);
+  }
+  .dlg-header-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
   }
   .dlg-avatar {
-    width: 48px;
-    height: 48px;
+    width: 52px;
+    height: 52px;
     border-radius: 50%;
-    background: rgba(240, 201, 117, 0.16);
-    border: 1px solid var(--gold);
+    background: rgba(240, 201, 117, 0.14);
+    border: 1.5px solid var(--gold);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 22px;
+    font-size: 24px;
+    flex-shrink: 0;
   }
   .dlg-title h3 {
     margin: 0;
     font-size: 20px;
     color: var(--gold);
-    letter-spacing: 0.1em;
+    letter-spacing: 0.12em;
   }
   .dlg-title span {
     font-size: 12.5px;
     color: var(--jade);
+    display: block;
+    margin-top: 2px;
   }
+  .modal-close-x {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: var(--ink);
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    flex-shrink: 0;
+  }
+  .modal-close-x:hover {
+    background: rgba(217, 93, 57, 0.35);
+    border-color: var(--vermilion);
+    color: #fff;
+  }
+
+  /* 三個分頁籤 */
+  .dlg-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid rgba(240, 201, 117, 0.18);
+    padding-bottom: 10px;
+  }
+  .dlg-tab-btn {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(240, 201, 117, 0.28);
+    color: var(--ink-dim);
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 13.5px;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .dlg-tab-btn:hover {
+    color: var(--ink);
+    background: rgba(240, 201, 117, 0.12);
+  }
+  .dlg-tab-btn.active {
+    background: linear-gradient(135deg, rgba(240, 201, 117, 0.32), rgba(240, 201, 117, 0.16));
+    border-color: var(--gold);
+    color: var(--gold);
+    font-weight: 700;
+    box-shadow: 0 2px 12px rgba(240, 201, 117, 0.2);
+  }
+
+  .dlg-body {
+    overflow-y: auto;
+    padding-right: 6px;
+    flex: 1;
+    min-height: 220px;
+  }
+  .dlg-body::-webkit-scrollbar { width: 6px; }
+  .dlg-body::-webkit-scrollbar-thumb {
+    background: rgba(240, 201, 117, 0.35);
+    border-radius: 999px;
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
   #dlg-text {
     font-size: 15px;
-    line-height: 1.85;
+    line-height: 1.9;
     color: var(--ink);
     margin: 0 0 18px;
   }
   .dlg-craft-box {
-    background: rgba(0, 0, 0, 0.28);
+    background: rgba(0, 0, 0, 0.3);
     border-left: 3px solid var(--gold);
-    padding: 12px 15px;
-    border-radius: 0 10px 10px 0;
-    font-size: 13px;
-    line-height: 1.7;
+    padding: 14px 16px;
+    border-radius: 0 12px 12px 0;
+    font-size: 13.5px;
+    line-height: 1.8;
     color: var(--ink-dim);
-    margin-bottom: 20px;
+    margin-bottom: 14px;
   }
+  .dlg-craft-box strong { color: var(--gold); }
+
+  /* 試作紀念徽章區塊 */
+  .badge-craft-card {
+    background: rgba(107, 196, 166, 0.08);
+    border: 1px solid rgba(107, 196, 166, 0.42);
+    border-radius: 14px;
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+  .badge-craft-info h4 {
+    margin: 0 0 5px;
+    font-size: 15px;
+    color: var(--jade);
+    letter-spacing: 0.08em;
+  }
+  .badge-craft-info p {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--ink-dim);
+    line-height: 1.6;
+  }
+
+  /* 商品卡片網格 */
+  .products-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 14px;
+    padding-bottom: 6px;
+  }
+  .product-card {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(240, 201, 117, 0.26);
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: transform 0.2s ease, border-color 0.2s ease;
+  }
+  .product-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--gold);
+  }
+  .market-filter-bar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .filter-chip {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(240, 201, 117, 0.3);
+    color: var(--ink-dim);
+    padding: 5px 14px;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 12.5px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .filter-chip:hover {
+    color: var(--ink);
+    background: rgba(240, 201, 117, 0.14);
+  }
+  .filter-chip.active {
+    background: rgba(240, 201, 117, 0.28);
+    border-color: var(--gold);
+    color: var(--gold);
+    font-weight: 700;
+  }
+  .product-cat-tag {
+    display: inline-block;
+    align-self: flex-start;
+    font-size: 11px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: rgba(240, 201, 117, 0.16);
+    color: var(--gold);
+    border: 1px solid rgba(240, 201, 117, 0.35);
+    letter-spacing: 0.08em;
+  }
+  .product-card h4 {
+    margin: 0;
+    font-size: 15px;
+    color: var(--ink);
+    line-height: 1.4;
+  }
+  .product-price {
+    font-size: 14px;
+    color: #ffd382;
+    font-weight: 700;
+  }
+  .product-meta {
+    font-size: 12px;
+    color: var(--ink-dim);
+    line-height: 1.55;
+    flex: 1;
+  }
+  .product-meta div { margin-bottom: 3px; }
+  .product-meta b { color: var(--jade); font-weight: 600; }
+  .btn-add-cart {
+    margin-top: 6px;
+    background: linear-gradient(135deg, #e06a3b, #c24627);
+    color: #fff;
+    border: 1px solid rgba(255, 224, 178, 0.45);
+    padding: 8px 12px;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 12.5px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    width: 100%;
+  }
+  .btn-add-cart:hover {
+    filter: brightness(1.1);
+    box-shadow: 0 4px 12px rgba(217, 93, 57, 0.4);
+  }
+
   .dlg-actions {
     display: flex;
     justify-content: flex-end;
     gap: 10px;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(240, 201, 117, 0.18);
+    flex-wrap: wrap;
   }
   .btn-primary {
     background: linear-gradient(135deg, #e06a3b, #c24627);
     color: #fff;
     border: none;
-    padding: 9px 22px;
+    padding: 9px 20px;
     border-radius: 999px;
     font-family: inherit;
-    font-size: 13.5px;
+    font-size: 13px;
     cursor: pointer;
+    transition: opacity 0.2s ease;
+  }
+  .btn-primary:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .btn-jade {
+    background: linear-gradient(135deg, #499c8c, #317a6c);
+    color: #fff;
+    border: 1px solid rgba(107, 196, 166, 0.55);
+    padding: 9px 18px;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .btn-jade:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
   .btn-secondary {
     background: rgba(255, 255, 255, 0.1);
     color: var(--ink);
     border: 1px solid rgba(255, 255, 255, 0.25);
-    padding: 9px 20px;
+    padding: 9px 18px;
     border-radius: 999px;
     font-family: inherit;
-    font-size: 13.5px;
+    font-size: 13px;
     cursor: pointer;
+  }
+
+  /* 預約清單明細與表單樣式 */
+  .cart-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .cart-item-row {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(240, 201, 117, 0.24);
+    border-radius: 12px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .cart-item-info h5 {
+    margin: 0 0 2px;
+    font-size: 14px;
+    color: var(--ink);
+  }
+  .cart-item-info span {
+    font-size: 12px;
+    color: var(--gold);
+  }
+  .cart-qty-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .qty-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid rgba(240, 201, 117, 0.45);
+    background: rgba(240, 201, 117, 0.12);
+    color: var(--gold);
+    cursor: pointer;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .qty-remove {
+    background: transparent;
+    border: none;
+    color: #f08a7a;
+    cursor: pointer;
+    font-size: 12px;
+    margin-left: 4px;
+  }
+  .cart-subtotal {
+    text-align: right;
+    font-size: 15px;
+    color: var(--gold);
+    font-weight: 700;
+    margin-bottom: 16px;
+  }
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px;
+  }
+  .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .form-group.full-width {
+    grid-column: 1 / -1;
+  }
+  .form-group label {
+    font-size: 13px;
+    color: var(--gold);
+    letter-spacing: 0.06em;
+  }
+  .form-group input,
+  .form-group select,
+  .form-group textarea {
+    background: rgba(12, 18, 32, 0.78);
+    border: 1px solid rgba(240, 201, 117, 0.35);
+    border-radius: 10px;
+    padding: 9px 12px;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 13.5px;
+    outline: none;
+    transition: border-color 0.2s ease;
+  }
+  .form-group input:focus,
+  .form-group select:focus,
+  .form-group textarea:focus {
+    border-color: var(--gold);
+  }
+  .form-hint {
+    font-size: 12px;
+    min-height: 16px;
+  }
+  .form-hint.valid { color: var(--jade); }
+  .form-hint.invalid { color: #f28b82; }
+
+  .summary-card {
+    background: rgba(240, 201, 117, 0.08);
+    border: 1px solid var(--gold);
+    border-radius: 14px;
+    padding: 18px 20px;
+    line-height: 1.8;
+    font-size: 14px;
+  }
+  .summary-card h4 {
+    margin: 0 0 12px;
+    color: var(--gold);
+    font-size: 18px;
+    letter-spacing: 0.1em;
+    border-bottom: 1px solid rgba(240, 201, 117, 0.25);
+    padding-bottom: 8px;
+  }
+  .summary-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+  }
+  .summary-row b {
+    color: var(--jade);
+    min-width: 90px;
   }
 
   /* 飄字通知 Toast */
   #toast {
     position: fixed;
-    top: 82px;
+    top: 86px;
     left: 50%;
     transform: translateX(-50%) translateY(-16px);
-    z-index: 18;
-    background: rgba(22, 32, 52, 0.92);
+    z-index: 25;
+    background: rgba(22, 32, 52, 0.94);
     border: 1px solid var(--gold);
     color: var(--gold);
     padding: 10px 24px;
@@ -396,6 +784,8 @@
     pointer-events: none;
     transition: all 0.35s ease;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    max-width: 92vw;
+    text-align: center;
   }
   #toast.show {
     opacity: 1;
@@ -437,8 +827,8 @@
 <!-- 開場畫面 -->
 <div id="intro-overlay">
   <div class="badge">天工開物・雲海箱庭</div>
-  <h1 class="title">天工六藝・浮空群島</h1>
-  <p class="subtitle">化身古風雲海旅人，親身漫步六座傳統工藝浮島——施展「光翼滑翔」飛越雲海、點亮六座天工靈燈、收集工藝秘寶並與工藝紙人匠師對話！</p>
+  <h1 class="title">天工五島・雲海工藝</h1>
+  <p class="subtitle">化身古風雲海旅人，親身漫步五大主題浮島——拜訪木藝「施鎮洋」、陶藝「林添福」、編織「張憲平」三位大師，採集材料試作紀念徽章，並前往天工市集島瀏覽 9 件示意商品與雲海驛站島完成預約！</p>
   <button id="enter-btn">踏入雲海箱庭</button>
 </div>
 
@@ -446,14 +836,16 @@
 <div id="hud">
   <div class="top-bar">
     <div class="brand-box">
-      <h2>天工六藝・浮空群島</h2>
-      <p id="location-indicator">目前位置：主島・天工魯班殿</p>
+      <h2>天工五島・雲海工藝</h2>
+      <p id="location-indicator">目前位置：木藝・鹿港木雕島</p>
     </div>
 
     <div class="quest-bar">
-      <div class="quest-item">🕯️ 靈燈點亮：<b id="count-lantern">0 / 6</b></div>
-      <div class="quest-item">✨ 工藝秘寶：<b id="count-relic">0 / 6</b></div>
-      <div class="quest-item">🪶 光翼能量：<b id="wing-energy">100%</b></div>
+      <div class="quest-item">🕯️ 靈燈：<b id="count-lantern">0 / 5</b></div>
+      <div class="quest-item">✨ 秘寶：<b id="count-relic">0 / 5</b></div>
+      <div class="quest-item">🎒 材料：<b id="count-materials">木0 / 陶0 / 編0</b></div>
+      <div class="quest-item">🏅 徽章：<b id="count-badges">0 / 3</b></div>
+      <div class="quest-item">🪶 光翼：<b id="wing-energy">100%</b></div>
     </div>
 
     <div class="controls-group">
@@ -461,6 +853,9 @@
       <button class="pill-btn" id="btn-dusk">暮霞歸雲</button>
       <button class="pill-btn" id="btn-night">星河燭影</button>
       <button class="pill-btn" id="btn-cam-mode">視角：跟隨旅人</button>
+      <button class="pill-btn cart-btn" id="btn-open-cart">
+        預約清單 <span class="cart-badge-count" id="cart-count">0</span>
+      </button>
     </div>
   </div>
 
@@ -470,34 +865,143 @@
 
   <div class="bottom-dock">
     <div class="key-hints">
-      <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動 (<kbd>Shift</kbd> 衝刺) ｜ <kbd>Space</kbd> 跳躍 / 展開光翼滑翔飛越浮島 ｜ <kbd>F</kbd> 對話與點燈 ｜ 滑鼠拖曳旋轉視角
+      <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動 (<kbd>Shift</kbd> 衝刺) ｜ <kbd>Space</kbd> 跳躍 / 光翼滑翔 ｜ <kbd>F</kbd> 對話、點燈、採集材料 ｜ 滑鼠拖曳旋轉視角
     </div>
     <div class="island-nav" id="island-nav">
-      <button class="island-tab active" data-index="0">傳送：主島魯班殿</button>
-      <button class="island-tab" data-index="1">東嶼・皮戲台</button>
-      <button class="island-tab" data-index="2">南洲・青瓷窯</button>
-      <button class="island-tab" data-index="3">西峰・榫卯閣</button>
-      <button class="island-tab" data-index="4">北境・金箔亭</button>
-      <button class="island-tab" data-index="5">雲津・風鈴渡</button>
+      <button class="island-tab active" data-index="0">木藝・鹿港木雕島</button>
+      <button class="island-tab" data-index="1">陶藝・竹南蛇窯島</button>
+      <button class="island-tab" data-index="2">編織・竹藤編藝島</button>
+      <button class="island-tab" data-index="3">商品導覽・天工市集島</button>
+      <button class="island-tab" data-index="4">預約表單・雲海驛站島</button>
     </div>
   </div>
 </div>
 
-<!-- 職人對話與工藝卷宗彈窗 -->
-<div id="dialogue-modal">
-  <div class="dialogue-box">
+<!-- 半透明古風三頁籤職人對話框 -->
+<div id="dialogue-modal" class="modal-backdrop">
+  <div class="dialogue-box" role="dialog" aria-modal="true" aria-labelledby="dlg-name">
     <div class="dlg-header">
-      <div class="dlg-avatar" id="dlg-icon">🎭</div>
-      <div class="dlg-title">
-        <h3 id="dlg-name">駐島匠師</h3>
-        <span id="dlg-role">工藝傳承人</span>
+      <div class="dlg-header-left">
+        <div class="dlg-avatar" id="dlg-icon">🎭</div>
+        <div class="dlg-title">
+          <h3 id="dlg-name">駐島匠師</h3>
+          <span id="dlg-role">工藝傳承人</span>
+        </div>
+      </div>
+      <button class="modal-close-x" id="dlg-close-x" aria-label="關閉對話框">✕</button>
+    </div>
+
+    <div class="dlg-tabs" role="tablist">
+      <button class="dlg-tab-btn active" role="tab" data-tab="story">職人故事</button>
+      <button class="dlg-tab-btn" role="tab" data-tab="history">工藝歷史與榫卯原理</button>
+      <button class="dlg-tab-btn" role="tab" data-tab="products">鎮店商品</button>
+    </div>
+
+    <div class="dlg-body">
+      <!-- 分頁 1：職人故事 + 試作紀念徽章 -->
+      <div id="tab-story" class="tab-panel active">
+        <p id="dlg-text">對話內容</p>
+        <div id="badge-craft-section" class="badge-craft-card"></div>
+      </div>
+
+      <!-- 分頁 2：工藝歷史與榫卯原理 -->
+      <div id="tab-history" class="tab-panel">
+        <div class="dlg-craft-box" id="dlg-craft">工藝知識說明</div>
+        <div class="dlg-craft-box" id="dlg-principle">結構原理說明</div>
+      </div>
+
+      <!-- 分頁 3：鎮店商品 -->
+      <div id="tab-products" class="tab-panel">
+        <p style="font-size:12.5px;color:var(--ink-dim);margin:0 0 12px;">以下皆為「示意商品」，價格與文案僅供展示預約流程，點擊即可加入預約清單。</p>
+        <div id="market-filter-bar" class="market-filter-bar" style="display:none;">
+          <button type="button" class="filter-chip active" data-cat="全部">全部</button>
+          <button type="button" class="filter-chip" data-cat="木藝">木藝</button>
+          <button type="button" class="filter-chip" data-cat="陶藝">陶藝</button>
+          <button type="button" class="filter-chip" data-cat="編織">編織</button>
+        </div>
+        <div id="dlg-products-grid" class="products-grid"></div>
       </div>
     </div>
-    <p id="dlg-text">對話內容</p>
-    <div class="dlg-craft-box" id="dlg-craft">工藝知識說明</div>
+
     <div class="dlg-actions">
       <button class="btn-secondary" id="dlg-close">告辭繼續雲遊</button>
       <button class="btn-primary" id="dlg-action-btn">領取工藝秘寶</button>
+    </div>
+  </div>
+</div>
+
+<!-- 預約清單與語意化預約表單彈窗 -->
+<div id="reservation-modal" class="modal-backdrop">
+  <div class="dialogue-box" role="dialog" aria-modal="true" aria-labelledby="res-modal-title">
+    <div class="dlg-header">
+      <div class="dlg-header-left">
+        <div class="dlg-avatar">📜</div>
+        <div class="dlg-title">
+          <h3 id="res-modal-title">雲海工藝預約清單</h3>
+          <span>填寫預約資訊（僅前端示意確認，不會連線後端）</span>
+        </div>
+      </div>
+      <button class="modal-close-x" id="res-close-x" aria-label="關閉預約視窗">✕</button>
+    </div>
+
+    <div class="dlg-body">
+      <!-- 表單視圖 -->
+      <div id="reservation-form-view">
+        <div id="cart-items-container" class="cart-list"></div>
+        <div id="cart-subtotal-display" class="cart-subtotal">小計：NT$ 0（示意）</div>
+
+        <form id="reservation-form" novalidate>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="res-name">姓名（必填） *</label>
+              <input type="text" id="res-name" name="name" required placeholder="請輸入您的姓名">
+              <div class="form-hint" id="hint-name"></div>
+            </div>
+
+            <div class="form-group">
+              <label for="res-email">Email（必填，即時驗證） *</label>
+              <input type="email" id="res-email" name="email" required placeholder="example@domain.com">
+              <div class="form-hint" id="hint-email"></div>
+            </div>
+
+            <div class="form-group full-width">
+              <label for="res-products">預約商品（自動從清單帶入，可自由修改）</label>
+              <textarea id="res-products" name="products" rows="2" placeholder="尚未加入商品，您也可直接輸入想洽詢的品項"></textarea>
+            </div>
+
+            <div class="form-group">
+              <label for="res-time">預約時間（必填） *</label>
+              <select id="res-time" name="time" required>
+                <option value="">-- 請選擇預約時段 --</option>
+                <option value="平日上午 10:00–12:00">平日上午 10:00–12:00</option>
+                <option value="平日下午 14:00–16:00">平日下午 14:00–16:00</option>
+                <option value="假日上午 10:00–12:00">假日上午 10:00–12:00</option>
+                <option value="假日下午 14:00–16:00">假日下午 14:00–16:00</option>
+              </select>
+              <div class="form-hint" id="hint-time"></div>
+            </div>
+
+            <div class="form-group">
+              <label for="res-purpose">聯絡目的（文字）</label>
+              <input type="text" id="res-purpose" name="purpose" placeholder="例如：工藝體驗、客製化詢價、商品鑑賞">
+            </div>
+          </div>
+
+          <div class="dlg-actions">
+            <button type="button" class="btn-secondary" id="res-cancel-btn">繼續逛浮島</button>
+            <button type="submit" class="btn-primary">送出並檢視預約確認摘要</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- 預約確認摘要視圖 -->
+      <div id="reservation-summary-view" style="display:none;">
+        <div class="summary-card" id="summary-content"></div>
+        <div class="dlg-actions">
+          <button type="button" class="btn-secondary" id="res-back-edit">返回修改 / 關閉</button>
+          <button type="button" class="btn-jade" id="res-clear-done">清空清單並返回雲海</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -507,109 +1011,252 @@
 
 <script>
 // ==========================================
-// 1. 島嶼與駐島工藝紙人匠師資料庫
+// 1. 集中管理商品陣列 (PRODUCTS - 9件示意商品)
+// ==========================================
+const PRODUCTS = [
+  // 木藝（3 件：木製生活用品、木雕、木屐）
+  {
+    id: "wood-01",
+    工藝類別: "木藝",
+    名稱: "台灣檜木榫卯置物盤（示意）",
+    價格: 1280,
+    材質: "台灣紅檜邊角料、天然蜂蠟（示意）",
+    工法: "鳩尾榫接合、手工細磨、蜂蠟護木（示意）",
+    特色: "展示自然檜木紋理與溫潤手感，歷經裁切、開榫、膠合、打磨多道工序（示意）。",
+    職人: "施鎮洋"
+  },
+  {
+    id: "wood-02",
+    工藝類別: "木藝",
+    名稱: "雲紋浮雕擺件（示意）",
+    價格: 2450,
+    材質: "肖楠木塊、生漆打底（示意）",
+    工法: "傳統鑿刻、陰陽線浮雕、細部修光（示意）",
+    特色: "立體呈現祥雲捲草雕刻細節，每一刀皆保留手工鑿痕與天然木香（示意）。",
+    職人: "施鎮洋"
+  },
+  {
+    id: "wood-03",
+    工藝類別: "木藝",
+    名稱: "傳統手工檜木屐（示意）",
+    價格: 980,
+    材質: "台灣檜木、純棉織帶（示意）",
+    工法: "弧面削製、榫孔鑽鑿、布帶編固定（示意）",
+    特色: "符合足弓的木底工序打磨，兼顧透氣止滑與清爽木紋質感（示意）。",
+    職人: "施鎮洋"
+  },
+  // 陶藝（3 件：陶杯、茶器、手工陶盤）
+  {
+    id: "ceramic-01",
+    工藝類別: "陶藝",
+    名稱: "柴燒落灰手捏陶杯（示意）",
+    價格: 860,
+    材質: "天然陶土、松柴草木灰（示意）",
+    工法: "手捏拉坯、1280°C 龍窯柴燒（示意）",
+    特色: "器型樸拙厚實，高溫自然落灰形成獨一無二火痕與手工差異（示意）。",
+    職人: "林添福"
+  },
+  {
+    id: "ceramic-02",
+    工藝類別: "陶藝",
+    名稱: "天青釉側把茶壺組（示意）",
+    價格: 3200,
+    材質: "高嶺瓷土、草木灰天青釉（示意）",
+    工法: "手工拉坯、修坯刻款、還原氣氛燒製（示意）",
+    特色: "呈現雨過天青般的溫潤釉色與細微開片，壺嘴斷水利落（示意）。",
+    職人: "林添福"
+  },
+  {
+    id: "ceramic-03",
+    工藝類別: "陶藝",
+    名稱: "窯變釉面花口陶盤（示意）",
+    價格: 1450,
+    材質: "粗顆粒陶土、鐵質窯變釉（示意）",
+    工法: "陶板壓印、手工捏邊、窯變釉燒（示意）",
+    特色: "亦可搭配同系列花器陳設，每件花口弧度與釉色流動皆具手工差異（示意）。",
+    職人: "林添福"
+  },
+  // 編織（3 件：竹編收納、編織提籃、生活編織小物）
+  {
+    id: "weave-01",
+    工藝類別: "編織",
+    名稱: "六角編桂竹收納籃（示意）",
+    價格: 1180,
+    材質: "高山桂竹、麻繩收邊（示意）",
+    工法: "剖篾、削勻、六角孔透氣編法（示意）",
+    特色: "幾何竹編紋理透氣輕盈，結構極具張力，適合居家收納（示意）。",
+    職人: "張憲平"
+  },
+  {
+    id: "weave-02",
+    工藝類別: "編織",
+    名稱: "輪口編手提茶籃（示意）",
+    價格: 1960,
+    材質: "煙燻桂竹篾、藤皮包邊（示意）",
+    工法: "輪口編技法、雙層交織提把（示意）",
+    特色: "典雅編織紋理搭配堅韌材料，是野餐茶席的最佳手作提籃（示意）。",
+    職人: "張憲平"
+  },
+  {
+    id: "weave-03",
+    工藝類別: "編織",
+    名稱: "人字紋竹編隔熱墊（示意）",
+    價格: 450,
+    材質: "原生桂竹、天然植物油塗裝（示意）",
+    工法: "人字紋斜編、竹絲壓邊收尾（示意）",
+    特色: "輕巧實用的生活編織小物，細密竹片交織出溫潤防燙質感（示意）。",
+    職人: "張憲平"
+  }
+];
+
+// 工藝材料與徽章對照表
+const CRAFT_BADGE_MAP = {
+  "木藝": {
+    materialKey: "wood",
+    materialName: "陳年檜木塊",
+    badgeName: "檜木榫卯紀念徽章",
+    cost: 2,
+    icon: "🪵",
+    desc: "消耗 2 份「陳年檜木塊」，即可向施鎮洋大師試作並獲頒檜木榫卯紀念徽章。"
+  },
+  "陶藝": {
+    materialKey: "ceramic",
+    materialName: "天青高嶺土",
+    badgeName: "柴燒天青紀念徽章",
+    cost: 2,
+    icon: "🏺",
+    desc: "消耗 2 份「天青高嶺土」，即可向林添福大師試作並獲頒柴燒天青紀念徽章。"
+  },
+  "編織": {
+    materialKey: "weave",
+    materialName: "高山桂竹篾",
+    badgeName: "六角竹編紀念徽章",
+    cost: 2,
+    icon: "🎋",
+    desc: "消耗 2 份「高山桂竹篾」，即可向張憲平大師試作並獲頒六角竹編紀念徽章。"
+  }
+};
+
+// ==========================================
+// 2. 五座浮空群島與駐島工藝大師資料庫
 // ==========================================
 const ISLANDS_DATA = [
   {
-    name: "天工魯班殿",
-    masterName: "魯班傳人・李木匠",
-    masterRole: "傳統大木作與魯班鎖宗師",
+    name: "木藝・鹿港木雕島",
+    masterName: "施鎮洋",
+    masterRole: "鹿港木雕世家・重要傳統工藝保存者",
+    islandType: "craft",
+    craftCategories: ["木藝"],
+    badgeCategory: "木藝",
     icon: "🪵",
-    dialogue: "「歡迎來到雲海心臟『天工魯班殿』！你看殿前懸浮的三軸巨鎖，全憑陰陽榫卯咬合，不用一釘一鐵便能千載不墜。若你想往其他浮島拜訪諸位匠師，只需助跑躍出懸崖，按住空白鍵展開光翼滑翔即可！」",
-    craftNote: "【天工秘技・三軸魯班鎖】源自中國古代建築榫卯結構，六根木條於三維空間正交互鎖，拆解與合攏皆考驗空間幾何智慧。",
-    relicName: "黄金魯班心鎖",
+    dialogue: "「歡迎來到『木藝・鹿港木雕島』！我出身鹿港木雕世家，熟稔大、小木作與鑿花，參與過許多廟宇修復與神龕、藻井雕刻。你看殿前懸浮的三軸魯班鎖，全憑陰陽榫卯咬合，不用一釘一鐵便能千載不墜！」",
+    craftNote: "【大木作、鑿花與榫卯】展現木紋、雕刻細節與工序，以陰陽榫卯結合不用一釘一鐵。",
+    principleNote: "【榫卯原理・三軸魯班鎖與鑿花】源自傳統廟宇大木作與家具工藝，凹凸榫卯於三維空間正交互鎖，將外力分散至各根木條的軸向，無須鐵釘即可穩固且便於拆裝修復。",
+    relicName: "黃金魯班心鎖",
     pos: [0, 2, 0],
     radius: 14.0,
     height: 11,
     foliageColor: 0xe88d4f,
     rockColor: 0x4c5870,
     grassColor: 0x5c8a64,
-    robeColor: 0xd96b38
+    robeColor: 0xc45a28
   },
   {
-    name: "光影皮戲台",
-    masterName: "皮影國寶・張藝師",
-    masterRole: "台灣傳統牛皮雕刻與皮影戲大師",
-    icon: "🎭",
-    dialogue: "「好戲正要開場！這座戲台的影窗以牛皮刮薄透光製成，每一尊皮影偶都經過選皮、製皮、描稿、鏤刻、敷彩、綴結六道工序。點亮島上的靈燈，光影便會賦予偶戲靈魂。」",
-    craftNote: "【天工秘技・牛皮鏤刻】台灣皮影戲承襲潮州影戲風格，雕刻講究『陽刻』與『陰刻』並用，關節處以麻線綴結，操作時靈活生動。",
-    relicName: "朱紅龍紋皮影偶",
-    pos: [28, 5, -12],
-    radius: 9.2,
-    height: 8.5,
-    foliageColor: 0xd9534f,
-    rockColor: 0x545266,
-    grassColor: 0x628b5e,
-    robeColor: 0xb8292f
-  },
-  {
-    name: "青瓷窯煙嶺",
-    masterName: "柴燒陶匠・林窯主",
-    masterRole: "天青釉柴燒與古龍窯匠師",
+    name: "陶藝・竹南蛇窯島",
+    masterName: "林添福",
+    masterRole: "苗栗竹南蛇窯創辦人（1926—2019）・工藝成就獎得主",
+    islandType: "craft",
+    craftCategories: ["陶藝"],
+    badgeCategory: "陶藝",
     icon: "🏺",
-    dialogue: "「噓——聽見窯裡松柴爆裂的聲音了嗎？我們依山而建的階梯龍窯正燒到一千兩百八十度！木灰自然飄落在坯體上，冷卻後便會化作雨過天青般的溫潤開片。」",
-    craftNote: "【天工秘技・自然落灰釉】柴燒不施人工化學釉藥，全靠相思木與松柴燃燒的草木灰與陶土高溫熔融，每件作品皆呈現獨一無二的火痕。",
+    dialogue: "「歡迎來到『陶藝・竹南蛇窯島』！我早年隨福州師傅學陶，擅長手拉坯、模具與柴燒，曾獲民俗技藝特別貢獻獎與文化部工藝成就獎。聽見蛇窯裡松柴爆裂的聲音了嗎？木灰自然落於坯體，便會化作溫潤的柴燒天青釉！」",
+    craftNote: "【蛇窯柴燒與自然落灰釉】展示器型、釉色與手工差異，木灰於高溫下熔融成溫潤釉色。",
+    principleNote: "【窯火原理・階梯式蛇窯】依坡而建的蛇窯利用熱氣上升原理形成強大抽力，使松柴燃燒的草木灰在高溫 1280°C 下與陶土熔融，每件作品皆呈現獨一無二的火痕與手工差異。",
     relicName: "雨過天青蓮花盞",
-    pos: [18, -1, 24],
-    radius: 9.0,
-    height: 8.0,
+    pos: [26, 4, -10],
+    radius: 9.5,
+    height: 8.5,
     foliageColor: 0x76b878,
     rockColor: 0x5c534e,
     grassColor: 0x6c915b,
     robeColor: 0x499c8c
   },
   {
-    name: "百工榫卯閣",
-    masterName: "斗拱巨匠・陳司阜",
-    masterRole: "傳統廟宇大木作與藻井結構匠師",
-    icon: "🏛️",
-    dialogue: "「抬頭看看這座三層重簷高閣！一層層向外挑出的斗拱就像張開的雙臂，將沉重的屋頂重量層層傳導至立柱，地震來了也能柔韌化解。」",
-    craftNote: "【天工秘技・重昂斗拱】由方形的『斗』與弓形的『拱』層層疊架，兼具力學緩衝與華麗裝飾，是東方木構建築的靈魂。",
-    relicName: "楠木八卦藻井模型",
-    pos: [-27, 4, 10],
+    name: "編織・竹藤編藝島",
+    masterName: "張憲平",
+    masterRole: "苗栗竹南竹藤編織大師・重要傳統工藝保存者",
+    islandType: "craft",
+    craftCategories: ["編織"],
+    badgeCategory: "編織",
+    icon: "🎋",
+    dialogue: "「歡迎來到『編織・竹藤編藝島』！我來自苗栗竹南，投入竹藤編器創作超過半世紀，擅長順應自然材料紋理製作生活器具與當代空間裝置。將桂竹剖成薄篾，交織出透氣又具張力的器物。」",
+    craftNote: "【竹藤編織與自然肌理】展示編織紋理、材料與技法，以桂竹篾與藤材交織出兼具透氣與張力的器物。",
+    principleNote: "【編織力學・交錯張力】利用竹藤纖維極佳的抗拉強度，透過六角孔編、輪口編與人字紋等經緯交錯結構分散受力，使器物既輕盈又不易變形。",
+    relicName: "六角雲紋桂竹提籃",
+    pos: [-25, 3, -8],
     radius: 9.5,
-    height: 9.5,
-    foliageColor: 0x4e8c6f,
-    rockColor: 0x485263,
-    grassColor: 0x557d5e,
-    robeColor: 0x3b6e8c
+    height: 8.5,
+    foliageColor: 0x88c973,
+    rockColor: 0x4e5c6e,
+    grassColor: 0x679468,
+    robeColor: 0x6b9e48
   },
   {
-    name: "漆藝金箔亭",
-    masterName: "蓬萊漆師・王國寶",
-    masterRole: "天然生漆髹塗與高蒔繪大師",
-    icon: "✨",
-    dialogue: "「大漆是有生命的，它不靠日曬烘乾，而是在溫潤潮濕的蔭室裡『呼吸』氧化才變得堅硬如玉。再以金粉層層堆高描繪紋樣，便是流傳千年的高蒔繪。」",
-    craftNote: "【天工秘技・天然生漆與蒔繪】採自漆樹的天然樹液具有耐酸鹼、防腐防潮特性，結合台灣蓬萊塗技法，色澤歷久彌新。",
-    relicName: "黑推光金箔漆盒",
-    pos: [-16, 7, -25],
-    radius: 8.8,
-    height: 8.2,
+    name: "商品導覽・天工市集島",
+    masterName: "市集導覽員・林掌櫃",
+    masterRole: "天工市集總管・全品項工藝導覽",
+    islandType: "market",
+    craftCategories: ["木藝", "陶藝", "編織"],
+    badgeCategory: null,
+    icon: "🏮",
+    dialogue: "「歡迎來到『商品導覽・天工市集島』！這裡彙整了施鎮洋木藝、林添福陶藝與張憲平編織共 9 件示意商品，可依分類篩選並加入預約清單。」",
+    craftNote: "【天工市集・全工藝彙整】集中展示木藝（3 件）、陶藝（3 件）、編織（3 件）共 9 件示意商品，方便一次比較並加入預約清單。",
+    principleNote: "【預約流程導覽】在市集挑選心儀作品加入預約清單後，可隨時點擊右上角『預約清單』按鈕，或飛往『預約表單・雲海驛站島』找蘇管事填寫預約單。",
+    relicName: "天工市集金算盤",
+    pos: [15, 0, 22],
+    radius: 9.2,
+    height: 8.0,
     foliageColor: 0xf2b84b,
     rockColor: 0x454e66,
     grassColor: 0x5b8266,
     robeColor: 0x8f569c
   },
   {
-    name: "竹編風鈴渡",
-    masterName: "竹藝巧匠・蘇編師",
-    masterRole: "桂竹篾編織與機關木鳶匠師",
-    icon: "🎋",
-    dialogue: "「台灣高山桂竹韌性極佳，將竹子剖成薄如蟬翼的竹篾，以六角孔與輪口編法交織，既能做成輕巧茶籠，也能紮成乘風翱翔的機關木鳶！」",
-    craftNote: "【天工秘技・剖篾與六角編】竹材須經刮青、蒸煮防蟲、分層劈篾等十餘道工序，編織出的器物透氣輕盈且極具結構張力。",
-    relicName: "六角雲紋桂竹提籃",
-    pos: [2, -3, -32],
-    radius: 8.4,
-    height: 7.5,
-    foliageColor: 0x88c973,
-    rockColor: 0x4e5c6e,
-    grassColor: 0x679468,
-    robeColor: 0x6b9e48
+    name: "預約表單・雲海驛站島",
+    masterName: "驛站預約使・蘇管事",
+    masterRole: "雲海驛站總管・工藝預約接待",
+    islandType: "reservation",
+    craftCategories: ["木藝", "陶藝", "編織"],
+    badgeCategory: null,
+    icon: "📜",
+    dialogue: "「歡迎來到『預約表單・雲海驛站島』！您已在市集或各工藝島挑選的作品，都可以於此填寫預約資訊並確認預約摘要。」",
+    craftNote: "【雲海驛站・前端示意預約】填寫姓名、Email（即時格式驗證）、預約商品、預約時間與聯絡目的後，將直接顯示預約確認摘要與金額小計。",
+    principleNote: "【隱私與離線運作】本系統為純前端展示，所有預約資料均不連線至後端伺服器，可放心測試體驗。",
+    relicName: "雲海驛站玉印章",
+    pos: [-14, 1, 21],
+    radius: 9.0,
+    height: 8.0,
+    foliageColor: 0xd9534f,
+    rockColor: 0x545266,
+    grassColor: 0x628b5e,
+    robeColor: 0x3b6e8c
   }
 ];
 
+// 散落在各島嶼上的發光工藝材料設定
+const MATERIALS_SPAWNS = [
+  { islandIdx: 0, lx: -5.2, lz: 4.5, type: "wood", name: "陳年檜木塊", color: 0xf5b36b },
+  { islandIdx: 0, lx: 5.8, lz: 2.2, type: "wood", name: "陳年檜木塊", color: 0xf5b36b },
+  { islandIdx: 1, lx: -3.8, lz: -2.6, type: "ceramic", name: "天青高嶺土", color: 0x6fd9c4 },
+  { islandIdx: 1, lx: 3.6, lz: 2.4, type: "ceramic", name: "天青高嶺土", color: 0x6fd9c4 },
+  { islandIdx: 2, lx: -3.4, lz: 2.8, type: "weave", name: "高山桂竹篾", color: 0xa6e87a },
+  { islandIdx: 2, lx: 3.4, lz: -2.6, type: "weave", name: "高山桂竹篾", color: 0xa6e87a },
+  { islandIdx: 3, lx: 3.2, lz: 2.8, type: "wood", name: "陳年檜木塊", color: 0xf5b36b },
+  { islandIdx: 4, lx: -3.2, lz: 2.6, type: "ceramic", name: "天青高嶺土", color: 0x6fd9c4 }
+];
+
 // ==========================================
-// 2. 初始化場景、相機、渲染器
+// 3. 初始化場景、相機、渲染器
 // ==========================================
 const container = document.getElementById('canvas-container');
 const scene = new THREE.Scene();
@@ -635,7 +1282,7 @@ controls.minDistance = 4.5;
 controls.maxPolarAngle = Math.PI * 0.49;
 
 // ==========================================
-// 3. 天空穹頂著色器與光照
+// 4. 天空穹頂著色器與光照
 // ==========================================
 const skyUniforms = {
   topColor: { value: new THREE.Color(0x2d5a9e) },
@@ -696,7 +1343,7 @@ dirLight.shadow.bias = -0.0005;
 scene.add(dirLight);
 
 // ==========================================
-// 4. 地形高度函數（供建築放置與角色碰撞共用）
+// 5. 地形高度函數
 // ==========================================
 function pseudoNoise(x, z) {
   return Math.sin(x * 0.28) * Math.cos(z * 0.28) * 0.5 +
@@ -719,7 +1366,7 @@ function getIslandLocalSurfaceY(lx, lz, radius, isMain) {
 }
 
 // ==========================================
-// 5. 遊戲可操作主角建模（三頭身古風雙丸子頭＋漢服＋披帛＋提燈）
+// 6. 遊戲可操作主角建模
 // ==========================================
 function createPlayerCharacter() {
   const group = new THREE.Group();
@@ -738,7 +1385,6 @@ function createPlayerCharacter() {
     side: THREE.DoubleSide
   });
 
-  // 1. 雙足繡花鞋
   const shoeGeo = new THREE.BoxGeometry(0.14, 0.1, 0.22);
   const leftLeg = new THREE.Mesh(shoeGeo, sashMat);
   leftLeg.position.set(-0.13, 0.06, 0.02);
@@ -746,7 +1392,6 @@ function createPlayerCharacter() {
   rightLeg.position.set(0.13, 0.06, 0.02);
   group.add(leftLeg, rightLeg);
 
-  // 2. 交領漢服長裙與上襦
   const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.44, 0.78, 14), outerSkirtMat);
   skirt.position.y = 0.48;
   skirt.castShadow = true;
@@ -757,14 +1402,12 @@ function createPlayerCharacter() {
   bodice.castShadow = true;
   group.add(bodice);
 
-  // 束腰錦帶與垂墜宮絛
   const waistBand = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.235, 0.1, 12), sashMat);
   waistBand.position.y = 0.85;
   const tassel = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.38, 0.03), ribbonMat);
   tassel.position.set(0, 0.64, 0.24);
   group.add(waistBand, tassel);
 
-  // 廣袖雙臂（左臂自然垂擺，右臂前伸提燈）
   const sleeveGeo = new THREE.CylinderGeometry(0.08, 0.16, 0.42, 8);
   const leftArm = new THREE.Mesh(sleeveGeo, innerRobeMat);
   leftArm.position.set(-0.28, 0.92, 0);
@@ -779,7 +1422,6 @@ function createPlayerCharacter() {
   rightSleeve.rotation.z = -0.22;
   rightArmGroup.add(rightSleeve);
 
-  // 右手古風六角提燈
   const lanternGroup = new THREE.Group();
   lanternGroup.position.set(0.12, -0.34, 0.34);
 
@@ -804,7 +1446,6 @@ function createPlayerCharacter() {
   rightArmGroup.add(lanternGroup);
   group.add(rightArmGroup);
 
-  // 3. 環繞肩臂的流仙披帛
   const piboCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-0.34, 0.68, 0.18),
     new THREE.Vector3(-0.38, 1.15, -0.14),
@@ -815,7 +1456,6 @@ function createPlayerCharacter() {
   const piboMesh = new THREE.Mesh(new THREE.TubeGeometry(piboCurve, 24, 0.032, 6, false), silkMat);
   group.add(piboMesh);
 
-  // 4. 三頭身大頭＋左右雙丸子頭＋飄動髮帶
   const headGroup = new THREE.Group();
   headGroup.position.y = 1.48;
 
@@ -847,7 +1487,6 @@ function createPlayerCharacter() {
   blushR.rotation.y = 0.55;
   headGroup.add(eyeL, eyeR, blushL, blushR);
 
-  // 左右兩顆丸子頭＋金環髮圈＋長髮帶
   const bunGeo = new THREE.SphereGeometry(0.16, 14, 12);
   const ringGeo = new THREE.TorusGeometry(0.13, 0.022, 8, 18);
 
@@ -874,7 +1513,6 @@ function createPlayerCharacter() {
   headGroup.add(leftBun, leftRing, rightBun, rightRing, ribbonL, ribbonR);
   group.add(headGroup);
 
-  // 5. 滑翔光翼
   const wingGroup = new THREE.Group();
   wingGroup.position.set(0, 1.05, -0.18);
   wingGroup.visible = false;
@@ -892,7 +1530,6 @@ function createPlayerCharacter() {
   wingGroup.add(new THREE.Mesh(wingShape, wingMat));
   group.add(wingGroup);
 
-  // 腳下光環
   const auraRing = new THREE.Mesh(
     new THREE.RingGeometry(0.45, 0.56, 24),
     new THREE.MeshBasicMaterial({ color: 0xf0c975, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
@@ -905,7 +1542,7 @@ function createPlayerCharacter() {
 }
 
 // ==========================================
-// 6. 駐島工藝紙人匠師 NPC 建模（皮影紙人偶＋各自工藝元素融合）
+// 7. 駐島工藝紙人匠師 NPC 建模
 // ==========================================
 function createMasterNPC(x, y, z, robeColor = 0xb8292f, craftIdx = 0) {
   const npcGroup = new THREE.Group();
@@ -935,12 +1572,10 @@ function createMasterNPC(x, y, z, robeColor = 0xb8292f, craftIdx = 0) {
   });
   const inkMat = new THREE.MeshStandardMaterial({ color: 0x222533, roughness: 0.8 });
 
-  // 1. 皮影竹籤立架
   const standStick = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 1.5, 6), goldTrimMat);
   standStick.position.set(0, 0.75, -0.06);
   paperDoll.add(standStick);
 
-  // 2. 扁平層疊紙人偶身軀（剪紙镂刻金邊 + 薄片牛皮質感）
   const lowerRobe = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.78, 0.055), paperRobeMat);
   lowerRobe.position.set(0, 0.46, 0);
   lowerRobe.castShadow = true;
@@ -957,7 +1592,6 @@ function createMasterNPC(x, y, z, robeColor = 0xb8292f, craftIdx = 0) {
 
   paperDoll.add(trimFrame, lowerRobe, upperTorso, collarPatch);
 
-  // 3. 扁平剪紙頭像與長鬚
   const headDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.06, 16), parchmentMat);
   headDisc.rotation.x = Math.PI / 2;
   headDisc.position.set(0, 1.62, 0.015);
@@ -969,7 +1603,6 @@ function createMasterNPC(x, y, z, robeColor = 0xb8292f, craftIdx = 0) {
   beardPaper.position.set(0.08, 1.34, 0.03);
   paperDoll.add(headDisc, eyePatch, beardPaper);
 
-  // 4. 扁平關節雙臂（綴結金釘）
   const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.58, 0.05), paperRobeMat);
   leftArm.position.set(-0.44, 1.04, 0.02);
   leftArm.rotation.z = 0.22;
@@ -984,9 +1617,7 @@ function createMasterNPC(x, y, z, robeColor = 0xb8292f, craftIdx = 0) {
   jointR.position.set(0.36, 1.26, 0.04);
   paperDoll.add(leftArm, rightArm, jointL, jointR);
 
-  // 5. 六位職人各自融合專屬工藝元素造型
   if (craftIdx === 0) {
-    // 【主島・魯班木藝紙人】：魯班木冠 + 背負三軸榫卯十字木架 + 手持木工曲尺
     const woodCrown = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.16, 0.12), goldTrimMat);
     woodCrown.position.set(0, 1.92, 0.01);
     const crossA = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.12, 0.08), goldTrimMat);
@@ -998,9 +1629,7 @@ function createMasterNPC(x, y, z, robeColor = 0xb8292f, craftIdx = 0) {
     const ruler = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 0.06), goldTrimMat);
     ruler.position.set(0.62, 0.92, 0.06);
     paperDoll.add(woodCrown, crossA, crossB, ruler);
-
   } else if (craftIdx === 1) {
-    // 【東嶼・皮影國寶紙人】：武生雉雞翎頭冠 + 手持迷你皮影小偶
     const operaHat = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.30, 0.22, 8), inkMat);
     operaHat.position.set(0, 1.94, 0.01);
     const featherL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.65, 0.02), goldTrimMat);
@@ -1016,9 +1645,7 @@ function createMasterNPC(x, y, z, robeColor = 0xb8292f, craftIdx = 0) {
     miniPuppet.scale.z = 0.2;
     miniPuppet.position.set(0.68, 1.15, 0.08);
     paperDoll.add(operaHat, featherL, featherR, miniPuppet);
-
   } else if (craftIdx === 2) {
-    // 【南洲・柴燒青瓷紙人】：陶工方巾帽 + 手捧天青釉蓮花瓷瓶
     const potterCap = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.18, 0.12), inkMat);
     potterCap.position.set(0, 1.90, 0.01);
     const celadonVase = new THREE.Mesh(
@@ -1027,9 +1654,7 @@ function createMasterNPC(x, y, z, robeColor = 0xb8292f, craftIdx = 0) {
     );
     celadonVase.position.set(0.58, 0.96, 0.08);
     paperDoll.add(potterCap, celadonVase);
-
   } else if (craftIdx === 3) {
-    // 【西峰・百工榫卯閣紙人】：頭頂重昂斗拱建築冠飾 + 捲軸藍圖
     const dougongBase = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.10, 0.14), paperRobeMat);
     dougongBase.position.set(0, 1.90, 0.01);
     const dougongTop = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.10, 0.16), goldTrimMat);
@@ -1038,9 +1663,7 @@ function createMasterNPC(x, y, z, robeColor = 0xb8292f, craftIdx = 0) {
     scroll.position.set(0.56, 0.94, 0.06);
     scroll.rotation.z = 0.4;
     paperDoll.add(dougongBase, dougongTop, scroll);
-
   } else if (craftIdx === 4) {
-    // 【北境・蓬萊漆藝紙人】：黑推光金邊高冠 + 手持描金蒔繪圓漆盤
     const lacquerCrown = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.24, 0.10), inkMat);
     lacquerCrown.position.set(0, 1.94, 0.01);
     const lacquerPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.04, 16), inkMat);
@@ -1049,9 +1672,7 @@ function createMasterNPC(x, y, z, robeColor = 0xb8292f, craftIdx = 0) {
     const plateRim = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.02, 8, 20), goldTrimMat);
     plateRim.position.set(0.60, 0.96, 0.10);
     paperDoll.add(lacquerCrown, lacquerPlate, plateRim);
-
   } else if (craftIdx === 5) {
-    // 【雲津・竹編風鈴紙人】：寬簷六角竹編斗笠 + 懸掛風鈴
     const bambooHat = new THREE.Mesh(
       new THREE.ConeGeometry(0.56, 0.26, 6),
       new THREE.MeshStandardMaterial({ color: 0xd9b86c, roughness: 0.65 })
@@ -1062,7 +1683,6 @@ function createMasterNPC(x, y, z, robeColor = 0xb8292f, craftIdx = 0) {
     paperDoll.add(bambooHat, windBell);
   }
 
-  // 頭頂任務菱形光標
   const marker = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), new THREE.MeshBasicMaterial({ color: 0xf0c975 }));
   marker.position.y = 2.55;
   npcGroup.add(marker);
@@ -1071,7 +1691,7 @@ function createMasterNPC(x, y, z, robeColor = 0xb8292f, craftIdx = 0) {
 }
 
 // ==========================================
-// 7. 建築與自然物件工廠（細緻化建模）
+// 8. 建築、自然物件與發光工藝材料工廠
 // ==========================================
 const animatedProps = [];
 
@@ -1152,6 +1772,27 @@ function createRelicPickup(x, y, z, islandIdx) {
   group.add(core, halo);
 
   return { group, core, halo, baseY: y + 1.1, collected: false, islandIdx };
+}
+
+// 新增：發光工藝材料採集物
+function createMaterialPickup(x, y, z, color, type, name) {
+  const group = new THREE.Group();
+  group.position.set(x, y + 0.85, z);
+
+  const gem = new THREE.Mesh(
+    new THREE.DodecahedronGeometry(0.28, 0),
+    new THREE.MeshBasicMaterial({ color })
+  );
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.46, 0.03, 8, 20),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.78 })
+  );
+  ring.rotation.x = Math.PI / 2;
+
+  const glow = new THREE.PointLight(color, 0.75, 4.5);
+  group.add(gem, ring, glow);
+
+  return { group, gem, ring, baseY: y + 0.85, collected: false, type, name };
 }
 
 function createOrientalPavilion(options = {}) {
@@ -1296,7 +1937,7 @@ function createWaterfall(x, y, z, dropHeight = 14) {
 }
 
 // ==========================================
-// 8. 建構六座浮空群島與互動物件清單
+// 9. 建構六座浮空群島與互動物件清單
 // ==========================================
 const islandGroups = [];
 const labelElements = [];
@@ -1361,35 +2002,35 @@ ISLANDS_DATA.forEach((data, idx) => {
   islandGroup.add(rim);
 
   if (idx === 0) {
+    // 0: 木藝・鹿港木雕島 (雙層古風亭 + 三軸魯班鎖 + 瀑布)
     const hall = createOrientalPavilion({ scale: 1.3, tiers: 2, pillarColor: 0xc43c2b, roofColor: 0x222d44 });
     hall.position.set(0, getIslandLocalSurfaceY(0, -1.5, data.radius, true), -1.5);
     islandGroup.add(hall);
     islandGroup.add(createLubanLock(0, getIslandLocalSurfaceY(0, 4.2, data.radius, true) + 3.2, 4.2, 0.9));
     islandGroup.add(createWaterfall(5.5, 0.2, 12.2, 16));
   } else if (idx === 1) {
-    const stage = createOrientalPavilion({ scale: 1.15, tiers: 1, pillarColor: 0xd93829, roofColor: 0x2b2338, hasScreen: true });
-    stage.position.set(0, getIslandLocalSurfaceY(0, -1.5, data.radius, false), -1.5);
-    islandGroup.add(stage);
-  } else if (idx === 2) {
+    // 1: 陶藝・竹南蛇窯島 (蛇窯/龍窯 + 小涼亭)
     islandGroup.add(createDragonKiln(-1.5, getIslandLocalSurfaceY(-1.5, 0.5, data.radius, false), 0.5));
     const pav = createOrientalPavilion({ scale: 0.85, tiers: 1, pillarColor: 0x8f563b, roofColor: 0x385952 });
     pav.position.set(2.8, getIslandLocalSurfaceY(2.8, -2.0, data.radius, false), -2.0);
     islandGroup.add(pav);
-  } else if (idx === 3) {
-    const tower = createOrientalPavilion({ scale: 1.2, tiers: 3, pillarColor: 0x8c4a27, roofColor: 0x293b36 });
-    tower.position.set(0, getIslandLocalSurfaceY(0, -1.2, data.radius, false), -1.2);
-    islandGroup.add(tower);
-  } else if (idx === 4) {
-    const goldPav = createOrientalPavilion({ scale: 1.1, tiers: 2, pillarColor: 0x1c1c24, roofColor: 0xd49b35, goldTrim: true });
-    goldPav.position.set(0, getIslandLocalSurfaceY(0, -1.2, data.radius, false), -1.2);
-    islandGroup.add(goldPav);
-  } else if (idx === 5) {
-    const bamPav = createOrientalPavilion({ scale: 1.0, tiers: 1, pillarColor: 0x6e8c4a, roofColor: 0xc9a659 });
+  } else if (idx === 2) {
+    // 2: 編織・竹藤編藝島 (竹藝涼亭)
+    const bamPav = createOrientalPavilion({ scale: 1.05, tiers: 1, pillarColor: 0x6e8c4a, roofColor: 0xc9a659 });
     bamPav.position.set(0, getIslandLocalSurfaceY(0, -1.5, data.radius, false), -1.5);
     islandGroup.add(bamPav);
+  } else if (idx === 3) {
+    // 3: 商品導覽・天工市集島 (雙層金頂市集閣)
+    const marketPav = createOrientalPavilion({ scale: 1.15, tiers: 2, pillarColor: 0x1c1c24, roofColor: 0xd49b35, goldTrim: true });
+    marketPav.position.set(0, getIslandLocalSurfaceY(0, -1.2, data.radius, false), -1.2);
+    islandGroup.add(marketPav);
+  } else if (idx === 4) {
+    // 4: 預約表單・雲海驛站島 (暖光屏風驛站亭)
+    const station = createOrientalPavilion({ scale: 1.1, tiers: 1, pillarColor: 0xd93829, roofColor: 0x2b2338, hasScreen: true });
+    station.position.set(0, getIslandLocalSurfaceY(0, -1.5, data.radius, false), -1.5);
+    islandGroup.add(station);
   }
 
-  // 配置工藝紙人匠師 NPC
   const npcLocalX = isMain ? -2.6 : -2.2;
   const npcLocalZ = isMain ? 3.5 : 2.2;
   const npcLocalY = getIslandLocalSurfaceY(npcLocalX, npcLocalZ, data.radius, isMain);
@@ -1403,7 +2044,6 @@ ISLANDS_DATA.forEach((data, idx) => {
     data: data
   });
 
-  // 配置可點亮的天工靈燈
   const lanLocalX = isMain ? 2.8 : 2.4;
   const lanLocalZ = isMain ? 3.5 : 2.2;
   const lanLocalY = getIslandLocalSurfaceY(lanLocalX, lanLocalZ, data.radius, isMain);
@@ -1417,7 +2057,6 @@ ISLANDS_DATA.forEach((data, idx) => {
     data: data
   });
 
-  // 配置可收集的工藝秘寶
   const relLocalX = isMain ? 4.5 : 0.0;
   const relLocalZ = isMain ? -4.5 : 4.2;
   const relLocalY = getIslandLocalSurfaceY(relLocalX, relLocalZ, data.radius, isMain);
@@ -1431,7 +2070,6 @@ ISLANDS_DATA.forEach((data, idx) => {
     data: data
   });
 
-  // 環島樹木
   const treeCount = isMain ? 15 : 8;
   for (let t = 0; t < treeCount; t++) {
     const ang = (t / treeCount) * Math.PI * 2 + idx * 0.7;
@@ -1444,7 +2082,6 @@ ISLANDS_DATA.forEach((data, idx) => {
 
   islandGroups.push({ group: islandGroup, baseY: data.pos[1], phase: idx * 1.15, data, isMain });
 
-  // 空間標籤
   const label = document.createElement('div');
   label.className = 'island-label';
   label.innerHTML = `<span class="dot"></span>${data.name}`;
@@ -1453,8 +2090,23 @@ ISLANDS_DATA.forEach((data, idx) => {
   labelElements.push({ el: label, pos: new THREE.Vector3(data.pos[0], data.pos[1] + (isMain ? 8.5 : 6.2), data.pos[2]) });
 });
 
+// 配置發光工藝材料採集點
+MATERIALS_SPAWNS.forEach(mat => {
+  const isl = islandGroups[mat.islandIdx];
+  const localY = getIslandLocalSurfaceY(mat.lx, mat.lz, isl.data.radius, isl.isMain);
+  const matObj = createMaterialPickup(mat.lx, localY, mat.lz, mat.color, mat.type, mat.name);
+  isl.group.add(matObj.group);
+  interactables.push({
+    type: 'material',
+    islandIdx: mat.islandIdx,
+    localPos: new THREE.Vector3(mat.lx, localY, mat.lz),
+    obj: matObj,
+    data: mat
+  });
+});
+
 // ==========================================
-// 9. 雲海、機關木鳶與金色光蝶粒子
+// 10. 雲海、機關木鳶與金色光蝶粒子
 // ==========================================
 const cloudMat = new THREE.MeshStandardMaterial({
   color: 0xffffff, roughness: 0.95, transparent: true, opacity: 0.85, flatShading: true
@@ -1502,7 +2154,7 @@ const fireflies = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0xffe
 scene.add(fireflies);
 
 // ==========================================
-// 10. 玩家控制器與物理（走路、Shift 衝刺、跳躍、光翼滑翔）
+// 11. 玩家控制器與狀態
 // ==========================================
 const player = createPlayerCharacter();
 scene.add(player.group);
@@ -1518,8 +2170,29 @@ const playerState = {
   currentIslandIdx: 0
 };
 
+// 玩家背包狀態：材料、徽章、預約清單
+const inventory = {
+  wood: 0,
+  ceramic: 0,
+  weave: 0
+};
+const earnedBadges = new Set(); // "木藝", "陶藝", "編織"
+let reservationCart = []; // [{ productId, qty }]
+
+function isAnyModalOpen() {
+  return document.getElementById('dialogue-modal').classList.contains('open') ||
+         document.getElementById('reservation-modal').classList.contains('open');
+}
+
 const keys = {};
 window.addEventListener('keydown', e => {
+  if (isAnyModalOpen()) {
+    if (e.code === 'Escape') {
+      document.getElementById('dialogue-modal').classList.remove('open');
+      document.getElementById('reservation-modal').classList.remove('open');
+    }
+    return;
+  }
   keys[e.code] = true;
   if (e.code === 'Space') {
     if (playerState.isGrounded) {
@@ -1573,32 +2246,33 @@ function teleportToIsland(idx) {
 }
 
 // ==========================================
-// 11. 互動系統（對話、點燈、收集秘寶）
+// 12. HUD 更新、互動對話框、商品與預約系統
 // ==========================================
 let nearestInteractable = null;
 let litCount = 0;
 let relicCount = 0;
 const collectedRelics = new Set();
+let currentDialogueIslandIdx = 0;
 
 function showToast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(t._timer);
-  t._timer = setTimeout(() => t.classList.remove('show'), 2600);
+  t._timer = setTimeout(() => t.classList.remove('show'), 2800);
 }
 
 function updateQuestHUD() {
-  document.getElementById('count-lantern').textContent = `${litCount} / 6`;
-  document.getElementById('count-relic').textContent = `${relicCount} / 6`;
+  document.getElementById('count-lantern').textContent = `${litCount} / 5`;
+  document.getElementById('count-relic').textContent = `${relicCount} / 5`;
+  document.getElementById('count-materials').textContent = `木${inventory.wood} / 陶${inventory.ceramic} / 編${inventory.weave}`;
+  document.getElementById('count-badges').textContent = `${earnedBadges.size} / 3`;
+  const totalCartItems = reservationCart.reduce((acc, item) => acc + item.qty, 0);
+  document.getElementById('cart-count').textContent = totalCartItems;
 }
 
 function triggerInteraction() {
-  const modal = document.getElementById('dialogue-modal');
-  if (modal.classList.contains('open')) {
-    modal.classList.remove('open');
-    return;
-  }
+  if (isAnyModalOpen()) return;
   if (!nearestInteractable) return;
 
   const item = nearestInteractable;
@@ -1625,17 +2299,137 @@ function triggerInteraction() {
       }
       showToast(`✨ 收集到工藝秘寶：【${item.data.relicName}】！`);
     }
+  } else if (item.type === 'material') {
+    if (!item.obj.collected) {
+      item.obj.collected = true;
+      item.obj.group.visible = false;
+      inventory[item.obj.type] = (inventory[item.obj.type] || 0) + 1;
+      updateQuestHUD();
+      showToast(`🎒 採集到發光工藝材料：【${item.obj.name}】+1！`);
+    }
   } else if (item.type === 'npc') {
-    openDialogue(item.data, item.islandIdx);
+    if (item.data.islandType === 'reservation') {
+      openReservationModal();
+    } else {
+      openDialogue(item.data, item.islandIdx);
+    }
   }
 }
 
+function switchDialogueTab(tabKey) {
+  document.querySelectorAll('.dlg-tab-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.tab === tabKey);
+  });
+  document.querySelectorAll('.tab-panel').forEach(panel => {
+    panel.classList.toggle('active', panel.id === `tab-${tabKey}`);
+  });
+}
+
+document.querySelectorAll('.dlg-tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => switchDialogueTab(btn.dataset.tab));
+});
+
+function renderBadgeCraftSection(data) {
+  const section = document.getElementById('badge-craft-section');
+  const cat = data.badgeCategory;
+  if (!cat || !CRAFT_BADGE_MAP[cat]) {
+    section.style.display = 'none';
+    return;
+  }
+  section.style.display = 'flex';
+  const info = CRAFT_BADGE_MAP[cat];
+  const owned = inventory[info.materialKey] || 0;
+  const hasBadge = earnedBadges.has(cat);
+  const canCraft = owned >= info.cost && !hasBadge;
+
+  section.innerHTML = `
+    <div class="badge-craft-info">
+      <h4>${info.icon} 試作紀念徽章：【${info.badgeName}】</h4>
+      <p>${info.desc}<br>目前持有：<b>${info.materialName} ${owned} / ${info.cost}</b></p>
+    </div>
+    <div>
+      <button type="button" class="btn-jade" id="btn-craft-badge" ${canCraft ? '' : 'disabled'}>
+        ${hasBadge ? '已獲得紀念徽章' : (canCraft ? '消耗材料試作徽章' : '材料不足')}
+      </button>
+    </div>
+  `;
+
+  const craftBtn = document.getElementById('btn-craft-badge');
+  if (craftBtn && canCraft) {
+    craftBtn.onclick = () => {
+      inventory[info.materialKey] -= info.cost;
+      earnedBadges.add(cat);
+      updateQuestHUD();
+      renderBadgeCraftSection(data);
+      showToast(`🏅 試作成功！恭喜獲得【${info.badgeName}】！`);
+    };
+  }
+}
+
+let currentMarketFilter = '全部';
+
+function renderDialogueProducts(data) {
+  const grid = document.getElementById('dlg-products-grid');
+  const filterBar = document.getElementById('market-filter-bar');
+  const isMarket = data.islandType === 'market';
+
+  filterBar.style.display = isMarket ? 'flex' : 'none';
+  if (isMarket) {
+    filterBar.querySelectorAll('.filter-chip').forEach(chip => {
+      chip.classList.toggle('active', chip.dataset.cat === currentMarketFilter);
+      chip.onclick = () => {
+        currentMarketFilter = chip.dataset.cat;
+        renderDialogueProducts(data);
+      };
+    });
+  }
+
+  const filtered = isMarket
+    ? (currentMarketFilter === '全部' ? PRODUCTS : PRODUCTS.filter(p => p.工藝類別 === currentMarketFilter))
+    : PRODUCTS.filter(p => data.craftCategories.includes(p.工藝類別));
+
+  grid.innerHTML = filtered.map(p => {
+    const inCart = reservationCart.find(c => c.productId === p.id);
+    const qtyLabel = inCart ? `（清單已有 ${inCart.qty}）` : '';
+    return `
+      <div class="product-card">
+        <span class="product-cat-tag">${p.工藝類別}</span>
+        <h4>${p.名稱}</h4>
+        <div class="product-price">NT$ ${p.價格.toLocaleString()}（示意）</div>
+        <div class="product-meta">
+          <div><b>材質：</b>${p.材質}</div>
+          <div><b>工法：</b>${p.工法}</div>
+          <div><b>特色：</b>${p.特色}</div>
+          <div><b>職人：</b>${p.職人}</div>
+        </div>
+        <button type="button" class="btn-add-cart" data-pid="${p.id}">
+          加入預約清單 ${qtyLabel}
+        </button>
+      </div>
+    `;
+  }).join('');
+
+  grid.querySelectorAll('.btn-add-cart').forEach(btn => {
+    btn.onclick = () => {
+      addToReservationCart(btn.dataset.pid);
+      renderDialogueProducts(data);
+    };
+  });
+}
+
 function openDialogue(data, idx) {
+  currentDialogueIslandIdx = idx;
+  currentMarketFilter = '全部';
   document.getElementById('dlg-icon').textContent = data.icon;
   document.getElementById('dlg-name').textContent = data.masterName;
   document.getElementById('dlg-role').textContent = `${data.name}・${data.masterRole}`;
   document.getElementById('dlg-text').textContent = data.dialogue;
-  document.getElementById('dlg-craft').textContent = data.craftNote;
+  document.getElementById('dlg-craft').innerHTML = `<strong>工藝歷史脈絡</strong><br>${data.craftNote}`;
+  document.getElementById('dlg-principle').innerHTML = `<strong>結構與工藝原理</strong><br>${data.principleNote}`;
+
+  renderBadgeCraftSection(data);
+  renderDialogueProducts(data);
+  switchDialogueTab(data.islandType === 'market' ? 'products' : 'story');
 
   const actionBtn = document.getElementById('dlg-action-btn');
   const alreadyGot = collectedRelics.has(data.relicName);
@@ -1652,6 +2446,8 @@ function openDialogue(data, idx) {
     document.getElementById('dialogue-modal').classList.remove('open');
   };
 
+  // 清空移動鍵狀態避免對話框開啟時角色滑動
+  Object.keys(keys).forEach(k => keys[k] = false);
   document.getElementById('dialogue-modal').classList.add('open');
 }
 
@@ -1659,9 +2455,193 @@ document.getElementById('interact-prompt').addEventListener('click', triggerInte
 document.getElementById('dlg-close').addEventListener('click', () => {
   document.getElementById('dialogue-modal').classList.remove('open');
 });
+document.getElementById('dlg-close-x').addEventListener('click', () => {
+  document.getElementById('dialogue-modal').classList.remove('open');
+});
+
+// 預約清單操作邏輯
+function addToReservationCart(productId) {
+  const prod = PRODUCTS.find(p => p.id === productId);
+  if (!prod) return;
+  const existing = reservationCart.find(item => item.productId === productId);
+  if (existing) {
+    existing.qty += 1;
+  } else {
+    reservationCart.push({ productId, qty: 1 });
+  }
+  updateQuestHUD();
+  showToast(`🛒 已將【${prod.名稱}】加入預約清單！`);
+}
+
+function renderReservationModal() {
+  const containerEl = document.getElementById('cart-items-container');
+  const subtotalEl = document.getElementById('cart-subtotal-display');
+  const prodTextarea = document.getElementById('res-products');
+
+  if (reservationCart.length === 0) {
+    containerEl.innerHTML = `<div style="text-align:center;color:var(--ink-dim);padding:16px;background:rgba(255,255,255,0.04);border-radius:12px;">目前預約清單是空的，可先靠近各島職人開啟「鎮店商品」加入商品，或於下方欄位直接填寫洽詢品項。</div>`;
+    subtotalEl.textContent = `金額小計：NT$ 0（示意）`;
+    prodTextarea.value = '';
+    return;
+  }
+
+  let subtotal = 0;
+  const textLines = [];
+  containerEl.innerHTML = reservationCart.map(item => {
+    const p = PRODUCTS.find(x => x.id === item.productId);
+    const lineTotal = p.價格 * item.qty;
+    subtotal += lineTotal;
+    textLines.push(`${p.名稱} × ${item.qty}`);
+    return `
+      <div class="cart-item-row">
+        <div class="cart-item-info">
+          <h5>${p.名稱}</h5>
+          <span>NT$ ${p.價格.toLocaleString()} × ${item.qty} = NT$ ${lineTotal.toLocaleString()}（示意）</span>
+        </div>
+        <div class="cart-qty-controls">
+          <button type="button" class="qty-btn" data-act="dec" data-pid="${p.id}">−</button>
+          <span style="min-width:20px;text-align:center;">${item.qty}</span>
+          <button type="button" class="qty-btn" data-act="inc" data-pid="${p.id}">+</button>
+          <button type="button" class="qty-remove" data-act="rem" data-pid="${p.id}">移除</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  subtotalEl.textContent = `金額小計：NT$ ${subtotal.toLocaleString()}（示意金額）`;
+  prodTextarea.value = textLines.join('、');
+
+  containerEl.querySelectorAll('button').forEach(btn => {
+    btn.onclick = () => {
+      const pid = btn.dataset.pid;
+      const act = btn.dataset.act;
+      const idx = reservationCart.findIndex(x => x.productId === pid);
+      if (idx === -1) return;
+      if (act === 'inc') reservationCart[idx].qty++;
+      if (act === 'dec') {
+        reservationCart[idx].qty--;
+        if (reservationCart[idx].qty <= 0) reservationCart.splice(idx, 1);
+      }
+      if (act === 'rem') reservationCart.splice(idx, 1);
+      updateQuestHUD();
+      renderReservationModal();
+    };
+  });
+}
+
+function openReservationModal() {
+  Object.keys(keys).forEach(k => keys[k] = false);
+  document.getElementById('reservation-form-view').style.display = 'block';
+  document.getElementById('reservation-summary-view').style.display = 'none';
+  renderReservationModal();
+  document.getElementById('reservation-modal').classList.add('open');
+}
+
+document.getElementById('btn-open-cart').addEventListener('click', openReservationModal);
+document.getElementById('res-close-x').addEventListener('click', () => {
+  document.getElementById('reservation-modal').classList.remove('open');
+});
+document.getElementById('res-cancel-btn').addEventListener('click', () => {
+  document.getElementById('reservation-modal').classList.remove('open');
+});
+
+// Email 即時格式驗證
+const emailInput = document.getElementById('res-email');
+const emailHint = document.getElementById('hint-email');
+const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function validateEmailRealtime() {
+  const val = emailInput.value.trim();
+  if (!val) {
+    emailHint.textContent = '請輸入 Email（必填）';
+    emailHint.className = 'form-hint invalid';
+    return false;
+  }
+  if (!emailRegex.test(val)) {
+    emailHint.textContent = 'Email 格式不正確，請確認是否包含 @ 與網域';
+    emailHint.className = 'form-hint invalid';
+    return false;
+  }
+  emailHint.textContent = 'Email 格式正確 ✓';
+  emailHint.className = 'form-hint valid';
+  return true;
+}
+emailInput.addEventListener('input', validateEmailRealtime);
+
+// 送出表單（不連後端，顯示預約確認摘要）
+document.getElementById('reservation-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const nameVal = document.getElementById('res-name').value.trim();
+  const timeVal = document.getElementById('res-time').value;
+  const prodVal = document.getElementById('res-products').value.trim();
+  const purposeVal = document.getElementById('res-purpose').value.trim();
+
+  const nameHint = document.getElementById('hint-name');
+  const timeHint = document.getElementById('hint-time');
+  let valid = true;
+
+  if (!nameVal) {
+    nameHint.textContent = '姓名為必填欄位';
+    nameHint.className = 'form-hint invalid';
+    valid = false;
+  } else {
+    nameHint.textContent = '';
+  }
+
+  if (!validateEmailRealtime()) valid = false;
+
+  if (!timeVal) {
+    timeHint.textContent = '請選擇預約時段';
+    timeHint.className = 'form-hint invalid';
+    valid = false;
+  } else {
+    timeHint.textContent = '';
+  }
+
+  if (!valid) {
+    showToast('請檢查表單中標示的必填或格式錯誤欄位');
+    return;
+  }
+
+  let subtotal = 0;
+  reservationCart.forEach(item => {
+    const p = PRODUCTS.find(x => x.id === item.productId);
+    if (p) subtotal += p.價格 * item.qty;
+  });
+
+  const summaryHTML = `
+    <h4>✨ 預約確認摘要（前端示意，未連線後端）</h4>
+    <div class="summary-row"><b>預約人姓名：</b><span>${nameVal}</span></div>
+    <div class="summary-row"><b>聯絡 Email：</b><span>${emailInput.value.trim()}</span></div>
+    <div class="summary-row"><b>預約時間：</b><span>${timeVal}</span></div>
+    <div class="summary-row"><b>聯絡目的：</b><span>${purposeVal || '（未填寫）'}</span></div>
+    <div class="summary-row"><b>預約商品：</b><span>${prodVal || '（未指定商品）'}</span></div>
+    <div class="summary-row" style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(240,201,117,0.25);">
+      <b>金額小計：</b><span style="color:var(--gold);font-weight:700;">NT$ ${subtotal.toLocaleString()}（示意金額）</span>
+    </div>
+  `;
+  document.getElementById('summary-content').innerHTML = summaryHTML;
+  document.getElementById('reservation-form-view').style.display = 'none';
+  document.getElementById('reservation-summary-view').style.display = 'block';
+  showToast('📜 已產生預約確認摘要！');
+});
+
+document.getElementById('res-back-edit').addEventListener('click', () => {
+  document.getElementById('reservation-summary-view').style.display = 'none';
+  document.getElementById('reservation-form-view').style.display = 'block';
+});
+
+document.getElementById('res-clear-done').addEventListener('click', () => {
+  reservationCart = [];
+  updateQuestHUD();
+  document.getElementById('reservation-form').reset();
+  emailHint.textContent = '';
+  document.getElementById('reservation-modal').classList.remove('open');
+  showToast('已清空預約清單，祝您在雲海旅途愉快！');
+});
 
 // ==========================================
-// 12. UI 按鈕與天色切換
+// 13. UI 按鈕與天色切換
 // ==========================================
 let followPlayerCam = true;
 
@@ -1706,7 +2686,7 @@ document.getElementById('btn-dusk').addEventListener('click', () => setMood('dus
 document.getElementById('btn-night').addEventListener('click', () => setMood('night', 'btn-night'));
 
 // ==========================================
-// 13. 主動畫與物理更新迴圈
+// 14. 主動畫與物理更新迴圈
 // ==========================================
 const clock = new THREE.Clock();
 
@@ -1715,12 +2695,10 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.getElapsedTime();
 
-  // 13.1 浮島呼吸律動
   islandGroups.forEach(item => {
     item.group.position.y = item.baseY + Math.sin(t * 0.85 + item.phase) * 0.35;
   });
 
-  // 13.2 動態機關、皮影紙人偶律動與秘寶旋轉
   animatedProps.forEach(prop => {
     if (prop.type === 'luban') {
       prop.mesh.rotation.y = t * 0.45;
@@ -1742,11 +2720,15 @@ function animate() {
     } else if (it.type === 'relic' && !it.obj.collected) {
       it.obj.group.rotation.y = t * 2.0;
       it.obj.group.position.y = it.obj.baseY + Math.sin(t * 2.8) * 0.18;
+    } else if (it.type === 'material' && !it.obj.collected) {
+      it.obj.gem.rotation.y = t * 2.4;
+      it.obj.gem.rotation.x = t * 1.2;
+      it.obj.ring.rotation.z = t * 1.8;
+      it.obj.group.position.y = it.obj.baseY + Math.sin(t * 3.2) * 0.16;
     }
   });
 
-  // 13.3 玩家移動、Shift 衝刺、跳躍與光翼滑翔物理
-  const modalOpen = document.getElementById('dialogue-modal').classList.contains('open');
+  const modalOpen = isAnyModalOpen();
   if (!modalOpen) {
     const camForward = new THREE.Vector3();
     camera.getWorldDirection(camForward);
@@ -1834,13 +2816,12 @@ function animate() {
     }
   }
 
-  // 13.4 偵測最近可互動對象
   nearestInteractable = null;
   let minDist = 3.2;
   const worldVec = new THREE.Vector3();
 
   interactables.forEach(it => {
-    if (it.type === 'relic' && it.obj.collected) return;
+    if ((it.type === 'relic' || it.type === 'material') && it.obj.collected) return;
     const islPos = islandGroups[it.islandIdx].group.position;
     worldVec.copy(it.localPos).add(islPos);
     const d = playerState.pos.distanceTo(worldVec);
@@ -1853,16 +2834,24 @@ function animate() {
   const promptEl = document.getElementById('interact-prompt');
   if (nearestInteractable && !modalOpen) {
     let label = '';
-    if (nearestInteractable.type === 'npc') label = `與【${nearestInteractable.data.masterName}】對話`;
+    if (nearestInteractable.type === 'npc') {
+      if (nearestInteractable.data.islandType === 'market') {
+        label = `開啟【天工市集】瀏覽全部 9 件商品`;
+      } else if (nearestInteractable.data.islandType === 'reservation') {
+        label = `開啟【預約表單】填寫預約資料`;
+      } else {
+        label = `與【${nearestInteractable.data.masterName}】對話`;
+      }
+    }
     else if (nearestInteractable.type === 'lantern') label = nearestInteractable.obj.lit ? '檢視天工靈燈' : '點亮【天工靈燈】';
     else if (nearestInteractable.type === 'relic') label = `拾取【${nearestInteractable.data.relicName}】`;
+    else if (nearestInteractable.type === 'material') label = `採集【${nearestInteractable.obj.name}】`;
     promptEl.innerHTML = `按 <kbd style="background:#f0c975;color:#182238;padding:1px 6px;border-radius:4px;font-weight:bold;">F</kbd> 或點擊：${label}`;
     promptEl.classList.add('show');
   } else {
     promptEl.classList.remove('show');
   }
 
-  // 13.5 跟隨相機平滑追蹤旅人
   if (followPlayerCam) {
     const prevTarget = controls.target.clone();
     const desiredTarget = new THREE.Vector3(playerState.pos.x, playerState.pos.y + 1.5, playerState.pos.z);
@@ -1911,6 +2900,7 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+updateQuestHUD();
 animate();
 </script>
 </body>
